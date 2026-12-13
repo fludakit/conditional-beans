@@ -123,13 +123,13 @@ A read-only view of the deployment data available during evaluation. It exposes 
 |---|---|
 | `@ConditionalOnBean(T.class)` | every named bean type has a bean in the deployment. |
 | `@ConditionalOnMissingBean(T.class)` | every named bean type has **no** bean in the deployment. |
-| `@ConditionalOnClass(Foo.class)` or `@ConditionalOnClass(name = "...")` | every named class is on the classpath. |
-| `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
+| `@ConditionalOnClass(Foo.class)` or `@ConditionalOnClass(name = "...")` | every listed class is on the classpath. |
+| `@ConditionalOnMissingClass("...")` or `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
 | `@ConditionalOnProperty(name = "...", havingValue = "...", matchIfMissing = false)` | the configuration entry is present, and has the expected value when `havingValue` is set. A missing entry matches only when `matchIfMissing` is `true`. |
 | `@ConditionalOnMissingProperty(name = "...")` | the named configuration entries are **absent**. |
 
-!!! note "Classes are named, not referenced"
-    `@ConditionalOnClass` accepts a fully qualified **name** as well as a class literal. In CDI an annotation cannot safely refer to a class that is absent: the annotation instance is created, but reading the attribute throws `TypeNotPresentException`. A name is resolved without loading the class, which is what makes the check possible at all.
+!!! note "A missing class is a name"
+    `@ConditionalOnClass` takes a class literal in `value` and a name in `name`, the same pair as Spring. In CDI the literal is loaded when the annotation is read, so it is safe only when that class is on the classpath. Spring can name an absent class in `value` because it reads the annotation bytecode without loading the class. A class that may be absent is given as a name. `@ConditionalOnMissingClass` takes names only, in `value` and in `name`. A literal of an absent class throws `TypeNotPresentException`.
 
 ## Reading order
 

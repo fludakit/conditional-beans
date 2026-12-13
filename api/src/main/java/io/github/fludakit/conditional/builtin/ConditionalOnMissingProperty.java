@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  *
  * <pre>{@code
  * @ApplicationScoped
- * @ConditionalOnMissingProperty(name = "app.legacy")
- * public class ModernTaxCalculator implements TaxCalculator {
+ * @ConditionalOnMissingProperty(name = "app.country")
+ * public class UnconfiguredTaxCalculator implements TaxCalculator {
  * }
  * }</pre>
 

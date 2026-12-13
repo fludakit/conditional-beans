@@ -59,8 +59,8 @@ class ComposedAnnotationTest {
     @Stereotype
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
-    @ConditionalOnMissingProperty(name = "app.legacy")
-    public @interface WithoutLegacyProperty {
+    @ConditionalOnMissingProperty(name = "app.region")
+    public @interface WithoutCountryProperty {
     }
 
     /** Disabled, the composed annotation declares a condition that does not match. */
@@ -77,7 +77,7 @@ class ComposedAnnotationTest {
 
     /** Enabled, the stereotype declares a built-in condition that matches. */
     @ApplicationScoped
-    @WithoutLegacyProperty
+    @WithoutCountryProperty
     public static class BuiltInStereotypedBean {
     }
 

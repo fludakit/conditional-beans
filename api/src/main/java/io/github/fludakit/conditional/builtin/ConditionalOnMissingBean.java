@@ -19,7 +19,7 @@ import java.lang.annotation.Target;
  *
  * <pre>{@code
  * @ApplicationScoped
- * @ConditionalOnMissingBean(LegacyPaymentService.class)
+ * @ConditionalOnMissingBean(PaymentService.class)
  * public class PaymentServiceConfiguration {
  * }
  * }</pre>

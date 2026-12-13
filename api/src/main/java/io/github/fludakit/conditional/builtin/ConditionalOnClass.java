@@ -9,12 +9,18 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Enables a bean only when the named classes are available to the deployment.
+ * Enables a bean only when the given classes are available to the deployment.
  * <p>
- * Every named class has to be on the classpath. The classes are named rather than referenced, because in
- * CDI an annotation cannot safely refer to a class that is absent: the annotation instance is created, but
- * reading the attribute throws {@link java.lang.TypeNotPresentException}. A name is resolved without
- * loading the class, which is what makes the test possible at all.
+ * Every class in {@link #value()} and {@link #name()} has to be on the classpath. The two attributes are the
+ * same pair Spring's {@code @ConditionalOnClass} declares: {@code value} takes class literals and {@code name}
+ * takes fully qualified names.
+ * </p>
+ * <p>
+ * A class literal is loaded when the annotation is read, so {@code value} is safe only when that class is on
+ * the classpath. A class that may be absent is named with {@link #name()}. Reading a missing literal throws
+ * {@link java.lang.TypeNotPresentException}. Spring can put an absent class in {@code value} because it reads
+ * the annotation bytecode without loading the class. Use {@code name} when this annotation is a
+ * meta-annotation as well.
  * </p>
  *
  * <pre>{@code
@@ -33,9 +39,20 @@ import java.lang.annotation.Target;
 
 public @interface ConditionalOnClass {
 
-    /** Class types that must be present on the classpath. */
+    /**
+     * Classes that must be present.
+     * <p>
+     * Safe when each class is on the classpath. A class that may be absent is named with {@link #name()}.
+     * </p>
+     *
+     * @return the classes that must be present
+     */
     Class<?>[] value() default {};
 
-    /** Fully qualified class names that must be present on the classpath. */
+    /**
+     * Fully qualified names of classes that must be present.
+     *
+     * @return the class names that must be present
+     */
     String[] name() default {};
 }

@@ -114,7 +114,7 @@ public class ChinaTaxCalculator implements TaxCalculator {
 
 ```java
 @ApplicationScoped
-@ConditionalOnMissingBean(LegacyPaymentService.class)
+@ConditionalOnMissingBean(PaymentService.class)
 public class PaymentServiceConfiguration {
 }
 ```
