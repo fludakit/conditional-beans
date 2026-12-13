@@ -37,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LiteConditionalExtension implements BuildCompatibleExtension {
 
     private final Set<String> discoveredClasses = ConcurrentHashMap.newKeySet();
+    private final Set<String> rejectedClasses = ConcurrentHashMap.newKeySet();
     private final Set<BeanInfo> registeredBeans = ConcurrentHashMap.newKeySet();
     private final Set<AnnotationTarget> deferredConditionalTargets = ConcurrentHashMap.newKeySet();
 
@@ -52,7 +53,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
 
         ConditionContext context = createBuildContext(classInfo);
         if (unmatchedAnnotation(conditionalAnns, context) != null) {
-            discoveredClasses.remove(classInfo.name());
+            rejectClass(classInfo.name());
             classConfig.removeAllAnnotations();
             classConfig.addAnnotation(Vetoed.class);
             return;
@@ -68,8 +69,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             return;
         }
 
-        // The container does not promise that class enhancement runs first.
-        discoveredClasses.add(methodInfo.declaringClass().name());
+        recordDeclaringClass(methodInfo.declaringClass().name());
 
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(methodInfo.annotations());
         if (conditionalAnns.isEmpty()) {
@@ -92,8 +92,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             return;
         }
 
-        // The container does not promise that class enhancement runs first.
-        discoveredClasses.add(fieldInfo.declaringClass().name());
+        recordDeclaringClass(fieldInfo.declaringClass().name());
 
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(fieldInfo.annotations());
         if (conditionalAnns.isEmpty()) {
@@ -127,6 +126,26 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                 messages.error(describe(target) + " failed condition " + failed.declaration().name()
                         + " after full bean registration.");
             }
+        }
+    }
+
+    /**
+     * Records a class seen from a producer. Class enhancement may already have rejected it, and this must not
+     * put that class back. The container does not promise that class enhancement runs first, so a class that
+     * has not been rejected yet is recorded here.
+     */
+    private void recordDeclaringClass(String className) {
+        synchronized (discoveredClasses) {
+            if (!rejectedClasses.contains(className)) {
+                discoveredClasses.add(className);
+            }
+        }
+    }
+
+    private void rejectClass(String className) {
+        synchronized (discoveredClasses) {
+            discoveredClasses.remove(className);
+            rejectedClasses.add(className);
         }
     }
 
