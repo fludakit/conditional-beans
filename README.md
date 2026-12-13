@@ -174,10 +174,10 @@ They follow the Spring naming, and each of them has a counterpart that inverts i
 
 | Annotation | The bean is enabled when |
 |---|---|
-| `@ConditionalOnProperty(name, havingValue, matchIfMissing)` | the named configuration entry is present and, when `havingValue` is given, has that value. A missing entry matches only when `matchIfMissing` is `true` |
+| `@ConditionalOnProperty(name, havingValue, matchIfMissing)` | every named configuration entry is present and, when `havingValue` is given, has that value. A missing entry matches only when `matchIfMissing` is `true` |
 | `@ConditionalOnMissingProperty(name)` | every named configuration entry is **not** configured |
-| `@ConditionalOnClass(value, name)` | every class literal and every named class is on the classpath |
-| `@ConditionalOnMissingClass(value, name)` | every named class is **not** on the classpath |
+| `@ConditionalOnClass(name, classes)` | every named class and every class literal is on the classpath |
+| `@ConditionalOnMissingClass(name)` | every named class is **not** on the classpath |
 | `@ConditionalOnBean(value)` | every named type has a bean |
 | `@ConditionalOnMissingBean(value)` | every named type has **no** bean |
 
@@ -188,7 +188,7 @@ public class ChinaTaxCalculator implements TaxCalculator {
 }
 
 @ApplicationScoped
-@ConditionalOnMissingClass("com.example.OptionalIntegration")
+@ConditionalOnMissingClass(name = "com.example.OptionalIntegration")
 public class StandaloneIntegration {
 }
 ```
@@ -196,23 +196,23 @@ public class StandaloneIntegration {
 They can be used on a bean class, a producer method, a producer field, and a stereotype, and they compose
 with a condition that is written by hand.
 
-**Class conditions follow Spring's pair.** `@ConditionalOnClass` takes class literals in `value` and fully
-qualified names in `name`. Every one of them has to be on the classpath. `@ConditionalOnMissingClass` takes
-names only, in `value` (Spring's attribute, so `@ConditionalOnMissingClass("com.example.OptionalIntegration")`
-works) and in `name`. Every one of them has to be absent. There is no class-literal attribute on the
-missing-class condition: a literal is loaded when the annotation is read, so a class that can be written
-that way is on the classpath. Spring's `@ConditionalOnMissingClass` is names only for the same reason.
-Spring can still put an absent class in `@ConditionalOnClass`'s `value`, because it reads the annotation
-bytecode without loading the class. CDI loads the class, and a missing literal throws `TypeNotPresentException`.
-A class that may be absent is named with `name`, or with `@ConditionalOnMissingClass`. A condition of your
-own that tests for a class that may be absent uses `ConditionContext.hasClass(String)`.
+**Class conditions name their attributes directly.** `@ConditionalOnClass` takes fully qualified names in
+`name` and class literals in `classes`. Every one of them has to be on the classpath. Spring puts the
+literals in `value`. CDI has no alias annotation, so the literal attribute is `classes`.
+`@ConditionalOnMissingClass` takes names only, in `name`. Every one of them has to be absent. Spring calls
+that attribute `value`. A class literal is not declared there: a literal is loaded when the annotation is
+read, so a class that can be written that way is on the classpath. Spring can still put an absent class in
+`@ConditionalOnClass`'s `value`, because it reads the annotation bytecode without loading the class. CDI
+loads the class, and a missing literal throws `TypeNotPresentException`. A class that may be absent is
+named with `name`. A condition of your own that tests for a class that may be absent uses
+`ConditionContext.hasClass(String)`.
 
-**`@ConditionalOnProperty` takes one entry.** `name` is a single entry and `havingValue` is the value it
-has to have, compared ignoring the case. An empty `havingValue` - the default - accepts any present value,
-including `false`, so the annotation asks for the presence of the entry and nothing more.
-`matchIfMissing` defaults to `false`: a missing entry disables the bean. Set it to `true` to keep the bean
-when the entry is absent. A present entry is still checked against `havingValue`; `matchIfMissing` does not
-override a value that does not match. The entries that must be absent are covered by
+**`@ConditionalOnProperty` takes a list of names.** Every named entry has to match. `havingValue` is the
+value each present entry has to have, compared ignoring the case. An empty `havingValue` - the default -
+accepts any present value, including `false`. `matchIfMissing` defaults to `false`: a missing entry disables
+the bean. Set it to `true` to keep the bean when an entry is absent. A present entry is still checked
+against `havingValue`; `matchIfMissing` does not override a value that does not match. There is no prefix;
+write the full name of each entry. The entries that must be absent are covered by
 `@ConditionalOnMissingProperty`, which takes a list of names.
 
 ```java
@@ -426,14 +426,14 @@ The API provides built-in conditions for common cases - property, class, and bea
 
 `@ConditionalOnProperty` follows Spring Boot's `matchIfMissing`: a missing property matches only when that attribute is `true`. An empty `havingValue` still accepts any present value, including `false`. Spring Boot treats a present value of `false` as a non-match when `havingValue` is omitted; this API does not, so a boolean flag sets `havingValue` to `true`.
 
-`@ConditionalOnClass` has Spring's two attributes: `value` for class literals and `name` for class names.
-Every one of them has to be present. `@ConditionalOnMissingClass` takes class names in `value`, which is
-Spring's attribute, and in `name`. Every one of them has to be absent. There is no class-literal attribute
-on the missing-class condition. A literal is loaded when the annotation is read, so a class that can be
-written that way is on the classpath. Spring's `@ConditionalOnMissingClass` is names only for the same
-reason. Spring can still put an absent class in `@ConditionalOnClass`'s `value`, because it reads annotation
-bytecode without loading the class. CDI loads the class, and a missing literal throws `TypeNotPresentException`.
-A class that may be absent is named with `name`, or with `@ConditionalOnMissingClass`.
+`@ConditionalOnClass` takes fully qualified names in `name` and class literals in `classes`. Every one of
+them has to be present. Spring puts the literals in `value`. CDI has no alias annotation, so the literal
+attribute is `classes`. `@ConditionalOnMissingClass` takes class names in `name` only. Every one of them has
+to be absent. Spring calls that attribute `value`. A literal is loaded when the annotation is read, so a
+class that can be written that way is on the classpath, and the missing-class condition has no class-literal
+attribute. Spring can still put an absent class in `@ConditionalOnClass`'s `value`, because it reads
+annotation bytecode without loading the class. CDI loads the class, and a missing literal throws
+`TypeNotPresentException`. A class that may be absent is named with `name`.
 
 ### Should `@Conditional` be a stereotype?
 

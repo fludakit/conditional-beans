@@ -28,7 +28,7 @@ class BuiltInClassConditionTest {
 
     /** Enabled, the class literal is on the classpath. */
     @ApplicationScoped
-    @ConditionalOnClass(String.class)
+    @ConditionalOnClass(classes = String.class)
     public static class PresentClassLiteralBean {
     }
 
@@ -40,7 +40,7 @@ class BuiltInClassConditionTest {
 
     /** Disabled, one of the two required classes is absent. */
     @ApplicationScoped
-    @ConditionalOnClass(value = String.class, name = "com.github.fludakit.NotOnTheClasspath")
+    @ConditionalOnClass(classes = String.class, name = "com.github.fludakit.NotOnTheClasspath")
     public static class MixedClassBean {
     }
 
@@ -50,22 +50,10 @@ class BuiltInClassConditionTest {
     public static class MissingClassAllowedBean {
     }
 
-    /** Enabled, Spring's positional {@code value} form names a class that is absent. */
-    @ApplicationScoped
-    @ConditionalOnMissingClass("com.github.fludakit.NotOnTheClasspath")
-    public static class MissingClassValueBean {
-    }
-
     /** Disabled, the class is on the classpath. */
     @ApplicationScoped
     @ConditionalOnMissingClass(name = "java.lang.String")
     public static class PresentClassRejectedBean {
-    }
-
-    /** Disabled, {@code value} is absent but {@code name} is present. */
-    @ApplicationScoped
-    @ConditionalOnMissingClass(value = "com.github.fludakit.NotOnTheClasspath", name = "java.lang.String")
-    public static class MixedMissingClassBean {
     }
 
     @WeldSetup
@@ -76,9 +64,7 @@ class BuiltInClassConditionTest {
             MissingClassBean.class,
             MixedClassBean.class,
             MissingClassAllowedBean.class,
-            MissingClassValueBean.class,
-            PresentClassRejectedBean.class,
-            MixedMissingClassBean.class).build();
+            PresentClassRejectedBean.class).build();
 
     @Inject
     BeanManager beanManager;
@@ -90,8 +76,6 @@ class BuiltInClassConditionTest {
         assertThat(beanManager.getBeans(MissingClassBean.class)).isEmpty();
         assertThat(beanManager.getBeans(MixedClassBean.class)).isEmpty();
         assertThat(beanManager.getBeans(MissingClassAllowedBean.class)).hasSize(1);
-        assertThat(beanManager.getBeans(MissingClassValueBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(PresentClassRejectedBean.class)).isEmpty();
-        assertThat(beanManager.getBeans(MixedMissingClassBean.class)).isEmpty();
     }
 }

@@ -53,18 +53,13 @@ class BuiltInConditionsSmokeTest {
     }
 
     @ApplicationScoped
-    @ConditionalOnClass(String.class)
+    @ConditionalOnClass(classes = String.class)
     public static class ClassLiteralBean {
     }
 
     @ApplicationScoped
     @ConditionalOnMissingClass(name = "com.example.definitely.missing.LiteSmokeMissingClass")
     public static class MissingClassBean {
-    }
-
-    @ApplicationScoped
-    @ConditionalOnMissingClass("com.example.definitely.missing.LiteSmokeMissingClassValue")
-    public static class MissingClassValueBean {
     }
 
     @ApplicationScoped
@@ -93,7 +88,6 @@ class BuiltInConditionsSmokeTest {
             assertThat(container.getBeanContainer().getBeans(ClassPresentBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(ClassLiteralBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(MissingClassBean.class)).hasSize(1);
-            assertThat(container.getBeanContainer().getBeans(MissingClassValueBean.class)).hasSize(1);
         } finally {
             System.clearProperty("lite.smoke.enabled");
         }

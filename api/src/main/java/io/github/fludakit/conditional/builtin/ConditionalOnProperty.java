@@ -12,9 +12,10 @@ import java.lang.annotation.Target;
  * Activates the annotated element when a configuration property matches.
  * <p>
  * Property lookup is delegated to {@link io.github.fludakit.conditional.ConditionContext#getProperty(String)}.
- * The named entry must be present unless {@link #matchIfMissing()} is {@code true}. When {@link #havingValue()}
- * is set, a present entry must equal that value, ignoring case. An empty {@code havingValue} accepts any
- * present value, including {@code false}. {@code matchIfMissing} does not override a value that does not match.
+ * Every name in {@link #name()} must match. There is no prefix; write the full name of each entry. An entry
+ * must be present unless {@link #matchIfMissing()} is {@code true}. When {@link #havingValue()} is set, a
+ * present entry must equal that value, ignoring case. An empty {@code havingValue} accepts any present value,
+ * including {@code false}. {@code matchIfMissing} does not override a value that does not match.
  * </p>
  *
  * @see ConditionalOnMissingProperty
@@ -27,14 +28,18 @@ import java.lang.annotation.Target;
 public @interface ConditionalOnProperty {
 
     /**
-     * The name of the configuration entry to test.
+     * The names of the configuration entries to test.
+     * <p>
+     * Every named entry has to match. A single name can be written as {@code name = "app.country"}.
+     * </p>
      *
-     * @return the entry name
+     * @return the entry names
      */
-    String name();
+    String[] name();
 
     /**
-     * The value the entry has to have. An empty value accepts any present value, including {@code false}.
+     * The value each present entry has to have. An empty value accepts any present value, including
+     * {@code false}.
      *
      * @return the expected value
      */

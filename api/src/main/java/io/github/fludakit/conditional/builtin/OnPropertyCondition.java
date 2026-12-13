@@ -12,11 +12,23 @@ public final class OnPropertyCondition implements Condition<ConditionalOnPropert
 
     @Override
     public boolean matches(ConditionContext context, ConditionalOnProperty annotation) {
-        Optional<String> value = context.getProperty(annotation.name());
-        if (value.isEmpty()) {
-            return annotation.matchIfMissing();
+        String[] names = annotation.name();
+        if (names.length == 0) {
+            return false;
         }
         String expected = annotation.havingValue();
-        return expected.isEmpty() || value.get().equalsIgnoreCase(expected);
+        for (String name : names) {
+            Optional<String> value = context.getProperty(name);
+            if (value.isEmpty()) {
+                if (!annotation.matchIfMissing()) {
+                    return false;
+                }
+                continue;
+            }
+            if (!expected.isEmpty() && !value.get().equalsIgnoreCase(expected)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

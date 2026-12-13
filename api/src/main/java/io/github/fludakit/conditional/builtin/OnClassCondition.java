@@ -10,7 +10,7 @@ public final class OnClassCondition implements Condition<ConditionalOnClass> {
 
     @Override
     public boolean matches(ConditionContext context, ConditionalOnClass annotation) {
-        for (Class<?> type : annotation.value()) {
+        for (Class<?> type : annotation.classes()) {
             if (!context.hasClass(type.getName())) {
                 return false;
             }

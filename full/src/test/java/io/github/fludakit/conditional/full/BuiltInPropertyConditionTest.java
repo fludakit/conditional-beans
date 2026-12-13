@@ -76,6 +76,24 @@ class BuiltInPropertyConditionTest {
     public static class CountryMismatchDespiteMissingBean {
     }
 
+    /** Enabled, every named entry is present. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = {"app.country", "app.mode"})
+    public static class BothEntriesBean {
+    }
+
+    /** Disabled, one of the named entries is missing. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = {"app.country", "app.absent"})
+    public static class OneEntryMissingBean {
+    }
+
+    /** Disabled, one present entry does not have the shared expected value. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = {"app.country", "app.mode"}, havingValue = "BR")
+    public static class SharedValueMismatchBean {
+    }
+
     /** Enabled, the entry is not configured. */
     @ApplicationScoped
     @ConditionalOnMissingProperty(name = "app.absent")
@@ -110,6 +128,9 @@ class BuiltInPropertyConditionTest {
             OptionalFeatureBean.class,
             CountryMatchIfMissingBean.class,
             CountryMismatchDespiteMissingBean.class,
+            BothEntriesBean.class,
+            OneEntryMissingBean.class,
+            SharedValueMismatchBean.class,
             AbsentEntryBean.class,
             ConfiguredEntryBean.class,
             MessageProducer.class).build();
@@ -126,6 +147,9 @@ class BuiltInPropertyConditionTest {
         assertThat(beanManager.getBeans(OptionalFeatureBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(CountryMatchIfMissingBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(CountryMismatchDespiteMissingBean.class)).isEmpty();
+        assertThat(beanManager.getBeans(BothEntriesBean.class)).hasSize(1);
+        assertThat(beanManager.getBeans(OneEntryMissingBean.class)).isEmpty();
+        assertThat(beanManager.getBeans(SharedValueMismatchBean.class)).isEmpty();
         assertThat(beanManager.getBeans(AbsentEntryBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(ConfiguredEntryBean.class)).isEmpty();
     }

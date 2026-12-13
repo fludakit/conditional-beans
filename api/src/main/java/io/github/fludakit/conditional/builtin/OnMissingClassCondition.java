@@ -10,11 +10,6 @@ public final class OnMissingClassCondition implements Condition<ConditionalOnMis
 
     @Override
     public boolean matches(ConditionContext context, ConditionalOnMissingClass annotation) {
-        for (String name : annotation.value()) {
-            if (context.hasClass(name)) {
-                return false;
-            }
-        }
         for (String name : annotation.name()) {
             if (context.hasClass(name)) {
                 return false;

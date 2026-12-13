@@ -123,13 +123,13 @@ A read-only view of the deployment data available during evaluation. It exposes 
 |---|---|
 | `@ConditionalOnBean(T.class)` | every named bean type has a bean in the deployment. |
 | `@ConditionalOnMissingBean(T.class)` | every named bean type has **no** bean in the deployment. |
-| `@ConditionalOnClass(Foo.class)` or `@ConditionalOnClass(name = "...")` | every listed class is on the classpath. |
-| `@ConditionalOnMissingClass("...")` or `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
-| `@ConditionalOnProperty(name = "...", havingValue = "...", matchIfMissing = false)` | the configuration entry is present, and has the expected value when `havingValue` is set. A missing entry matches only when `matchIfMissing` is `true`. |
+| `@ConditionalOnClass(classes = Foo.class)` or `@ConditionalOnClass(name = "...")` | every listed class is on the classpath. |
+| `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
+| `@ConditionalOnProperty(name = {"..."}, havingValue = "...", matchIfMissing = false)` | every named entry is present, and has the expected value when `havingValue` is set. A missing entry matches only when `matchIfMissing` is `true`. |
 | `@ConditionalOnMissingProperty(name = "...")` | the named configuration entries are **absent**. |
 
 !!! note "A missing class is a name"
-    `@ConditionalOnClass` takes a class literal in `value` and a name in `name`, the same pair as Spring. In CDI the literal is loaded when the annotation is read, so it is safe only when that class is on the classpath. Spring can name an absent class in `value` because it reads the annotation bytecode without loading the class. A class that may be absent is given as a name. `@ConditionalOnMissingClass` takes names only, in `value` and in `name`. A literal of an absent class throws `TypeNotPresentException`.
+    `@ConditionalOnClass` takes a name in `name` and a class literal in `classes`. Spring puts the literal in `value`. CDI has no alias annotation, so the literal attribute is `classes`. The literal is loaded when the annotation is read, so it is safe only when that class is on the classpath. Spring can name an absent class in `value` because it reads the annotation bytecode without loading the class. `@ConditionalOnMissingClass` takes names only, in `name`. A literal of an absent class throws `TypeNotPresentException`.
 
 ## Reading order
 
