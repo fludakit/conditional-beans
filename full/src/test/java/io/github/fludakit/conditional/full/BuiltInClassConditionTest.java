@@ -28,7 +28,7 @@ class BuiltInClassConditionTest {
 
     /** Enabled, the class literal is on the classpath. */
     @ApplicationScoped
-    @ConditionalOnClass(classes = String.class)
+    @ConditionalOnClass(String.class)
     public static class PresentClassLiteralBean {
     }
 
@@ -40,7 +40,7 @@ class BuiltInClassConditionTest {
 
     /** Disabled, one of the two required classes is absent. */
     @ApplicationScoped
-    @ConditionalOnClass(classes = String.class, name = "com.github.fludakit.NotOnTheClasspath")
+    @ConditionalOnClass(value = String.class, name = "com.github.fludakit.NotOnTheClasspath")
     public static class MixedClassBean {
     }
 

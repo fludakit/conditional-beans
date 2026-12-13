@@ -53,7 +53,7 @@ class BuiltInConditionsSmokeTest {
     }
 
     @ApplicationScoped
-    @ConditionalOnClass(classes = String.class)
+    @ConditionalOnClass(String.class)
     public static class ClassLiteralBean {
     }
 
