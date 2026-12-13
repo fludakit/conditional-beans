@@ -223,7 +223,7 @@ public class DefaultChinaTaxCalculator implements TaxCalculator {
 }
 ```
 
-**`@ConditionalOnBean` and `@ConditionalOnMissingBean`** evaluate against the potential bean set of the deployment via `ConditionContext.hasBean(...)`. A bean vetoed by a condition may still count as present for evaluation, and matching can include qualifier types when the annotation specifies them.
+**`@ConditionalOnBean` and `@ConditionalOnMissingBean`** evaluate against the potential bean set of the deployment via `ConditionContext.hasBean(...)`. A bean vetoed by a condition may still count as present for evaluation. An empty qualifier list matches by type, so a bean that carries only a custom qualifier still counts. Named qualifier types are required only when the annotation lists them.
 
 ---
 

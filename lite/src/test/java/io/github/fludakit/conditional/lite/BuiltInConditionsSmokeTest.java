@@ -8,10 +8,15 @@ import io.github.fludakit.conditional.builtin.ConditionalOnMissingProperty;
 import io.github.fludakit.conditional.builtin.ConditionalOnProperty;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
+import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.se.SeContainer;
+import jakarta.inject.Qualifier;
 import org.jboss.weld.bootstrap.spi.BeanDiscoveryMode;
 import org.jboss.weld.environment.se.Weld;
 import org.junit.jupiter.api.Test;
+
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -72,6 +77,32 @@ class BuiltInConditionsSmokeTest {
     public static class BeanMissingBean {
     }
 
+    /** A qualifier that replaces {@code @Default}. */
+    @Qualifier
+    @Retention(RetentionPolicy.RUNTIME)
+    public @interface Blue {
+    }
+
+    /** The type produced when the qualified bean is visible. */
+    public static class Produced {
+    }
+
+    /**
+     * A bean that carries {@link Blue} and therefore has no {@code @Default}. The producer is declared on
+     * this class, so the class is recorded before the condition runs.
+     */
+    @ApplicationScoped
+    @Blue
+    public static class QualifiedMarker {
+
+        @Produces
+        @ApplicationScoped
+        @ConditionalOnBean(QualifiedMarker.class)
+        public Produced produced() {
+            return new Produced();
+        }
+    }
+
     @Test
     void propertyAndClassBuiltins() {
         System.setProperty("lite.smoke.enabled", "true");
@@ -99,6 +130,20 @@ class BuiltInConditionsSmokeTest {
             assertThat(container.getBeanContainer().getBeans(MarkerBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(BeanPresentBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(BeanMissingBean.class)).hasSize(1);
+        }
+    }
+
+    @Test
+    void anEmptyQualifierListMatchesAQualifiedBean() {
+        try (SeContainer container = new Weld()
+                .disableDiscovery()
+                .setBeanDiscoveryMode(BeanDiscoveryMode.ANNOTATED)
+                .setClassLoader(Thread.currentThread().getContextClassLoader())
+                .addBeanClass(QualifiedMarker.class)
+                .initialize()) {
+            var produced = container.getBeanContainer().getBeans(Produced.class);
+            assertThat(produced).hasSize(1);
+            assertThat(produced.iterator().next().getScope()).isEqualTo(ApplicationScoped.class);
         }
     }
 

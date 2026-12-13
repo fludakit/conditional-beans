@@ -6,7 +6,6 @@ import io.github.fludakit.conditional.Conditional;
 import io.github.fludakit.conditional.Conditionals;
 
 import jakarta.enterprise.inject.Any;
-import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.Vetoed;
 import jakarta.enterprise.inject.build.compatible.spi.BeanInfo;
@@ -440,17 +439,14 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             Collection<AnnotationInfo> presentAnnotations,
             Class<? extends Annotation>[] requiredQualifiers) {
 
+        if (requiredQualifiers.length == 0) {
+            return true;
+        }
+
         List<AnnotationInfo> typeSafeQualifiers = presentAnnotations.stream()
                 .filter(ann -> ann.declaration() != null && ann.declaration().hasAnnotation(Qualifier.class))
                 .filter(ann -> !ann.name().equals(jakarta.inject.Named.class.getName()))
                 .toList();
-
-        if (requiredQualifiers.length == 0) {
-            boolean hasCustomQualifier = typeSafeQualifiers.stream()
-                    .anyMatch(q -> !q.name().equals(Any.class.getName()));
-            return !hasCustomQualifier || typeSafeQualifiers.stream()
-                    .anyMatch(q -> q.name().equals(Default.class.getName()));
-        }
 
         for (Class<? extends Annotation> required : requiredQualifiers) {
             if (required.equals(Any.class)) {
