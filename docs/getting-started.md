@@ -67,7 +67,7 @@ public class ChinaTaxCalculator implements TaxCalculator {
 
 When `app.country` is not `CN`, the bean is **not part of the deployment**. It is not injectable, it does not show up in `BeanManager.getBeans(...)`, and it produces no `ProcessBean` event.
 
-The extension is registered through `META-INF/services/jakarta.enterprise.inject.spi.Extension`, so it is active in every deployment that has the artifact on the classpath — there is nothing else to enable.
+Each runtime registers itself. The full artifact lists its portable extension in `META-INF/services/jakarta.enterprise.inject.spi.Extension`. The lite artifact lists its build compatible extension in `META-INF/services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension`. A deployment that has the artifact on the classpath picks the extension up with nothing else to enable.
 
 ## Composing your own annotation
 

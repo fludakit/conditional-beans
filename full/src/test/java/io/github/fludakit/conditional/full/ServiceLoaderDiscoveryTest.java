@@ -1,6 +1,5 @@
 package io.github.fludakit.conditional.full;
 
-import io.github.fludakit.conditional.full.FullConditionalExtension;
 import jakarta.enterprise.inject.spi.Extension;
 import org.junit.jupiter.api.Test;
 

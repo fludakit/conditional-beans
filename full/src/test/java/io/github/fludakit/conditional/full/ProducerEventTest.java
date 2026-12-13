@@ -1,6 +1,5 @@
 package io.github.fludakit.conditional.full;
 
-import io.github.fludakit.conditional.full.FullConditionalExtension;
 import io.github.fludakit.conditional.full.support.Fixtures;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.spi.AnnotatedField;

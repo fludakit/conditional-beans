@@ -50,8 +50,10 @@ When `app.country` is not `CN`, the bean is **not part of the deployment**: it i
 not show up in `BeanManager.getBeans(...)`, and it produces no `ProcessBean` event. An injection point that
 requires it fails the deployment with an unsatisfied-dependency error, making a missing bean explicit.
 
-The extension is registered through `META-INF/services/jakarta.enterprise.inject.spi.Extension`, so it is
-active in every deployment that has the artifact on the classpath.
+Each runtime registers itself. The full artifact lists its portable extension in
+`META-INF/services/jakarta.enterprise.inject.spi.Extension`. The lite artifact lists its build compatible
+extension in `META-INF/services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension`.
+A deployment that has the artifact on the classpath picks the extension up with nothing else to enable.
 
 ---
 

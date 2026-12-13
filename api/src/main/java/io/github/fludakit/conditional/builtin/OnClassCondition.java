@@ -15,7 +15,7 @@ public final class OnClassCondition implements Condition<ConditionalOnClass> {
                 return false;
             }
         }
-        for (var name : annotation.name()) {
+        for (String name : annotation.name()) {
             if (!context.hasClass(name)) {
                 return false;
             }

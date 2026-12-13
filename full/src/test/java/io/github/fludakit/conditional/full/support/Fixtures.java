@@ -78,22 +78,12 @@ public final class Fixtures {
     @ApplicationScoped
     @Conditional(Conditions.CountryIsBrazil.class)
     public static class BrazilTaxCalculator {
-
-        /** The country this calculator serves. */
-        public String country() {
-            return "BR";
-        }
     }
 
     /** A bean enabled by the {@code app.country} configuration entry. */
     @ApplicationScoped
     @Conditional(Conditions.CountryIsPortugal.class)
     public static class PortugalTaxCalculator {
-
-        /** The country this calculator serves. */
-        public String country() {
-            return "PT";
-        }
     }
 
     /** A bean enabled by a condition that requires another bean. */
