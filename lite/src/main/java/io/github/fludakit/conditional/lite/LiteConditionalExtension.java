@@ -68,6 +68,9 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             return;
         }
 
+        // The container does not promise that class enhancement runs first.
+        discoveredClasses.add(methodInfo.declaringClass().name());
+
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(methodInfo.annotations());
         if (conditionalAnns.isEmpty()) {
             return;
@@ -88,6 +91,9 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         if (!fieldInfo.hasAnnotation(Produces.class)) {
             return;
         }
+
+        // The container does not promise that class enhancement runs first.
+        discoveredClasses.add(fieldInfo.declaringClass().name());
 
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(fieldInfo.annotations());
         if (conditionalAnns.isEmpty()) {
