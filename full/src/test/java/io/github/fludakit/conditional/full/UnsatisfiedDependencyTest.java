@@ -1,6 +1,5 @@
 package io.github.fludakit.conditional.full;
 
-import io.github.fludakit.conditional.full.FullConditionalExtension;
 import io.github.fludakit.conditional.full.support.Fixtures;
 import jakarta.enterprise.inject.spi.DeploymentException;
 import org.jboss.weld.environment.se.Weld;

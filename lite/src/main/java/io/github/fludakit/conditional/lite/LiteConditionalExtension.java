@@ -6,7 +6,6 @@ import io.github.fludakit.conditional.Conditional;
 import io.github.fludakit.conditional.Conditionals;
 
 import jakarta.enterprise.inject.Any;
-import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.Vetoed;
 import jakarta.enterprise.inject.build.compatible.spi.BeanInfo;
@@ -38,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LiteConditionalExtension implements BuildCompatibleExtension {
 
     private final Set<String> discoveredClasses = ConcurrentHashMap.newKeySet();
-    private final Set<String> discoveredProducers = ConcurrentHashMap.newKeySet();
+    private final Set<String> rejectedClasses = ConcurrentHashMap.newKeySet();
     private final Set<BeanInfo> registeredBeans = ConcurrentHashMap.newKeySet();
     private final Set<AnnotationTarget> deferredConditionalTargets = ConcurrentHashMap.newKeySet();
 
@@ -53,8 +52,8 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
 
         ConditionContext context = createBuildContext(classInfo);
-        if (!evaluateAllAnnotations(conditionalAnns, context)) {
-            discoveredClasses.remove(classInfo.name());
+        if (unmatchedAnnotation(conditionalAnns, context) != null) {
+            rejectClass(classInfo.name());
             classConfig.removeAllAnnotations();
             classConfig.addAnnotation(Vetoed.class);
             return;
@@ -70,8 +69,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             return;
         }
 
-        String producerId = producerId(methodInfo.declaringClass().name(), methodInfo.name());
-        discoveredProducers.add(producerId);
+        recordDeclaringClass(methodInfo.declaringClass().name());
 
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(methodInfo.annotations());
         if (conditionalAnns.isEmpty()) {
@@ -79,8 +77,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
 
         ConditionContext context = createBuildContext(methodInfo);
-        if (!evaluateAllAnnotations(conditionalAnns, context)) {
-            discoveredProducers.remove(producerId);
+        if (unmatchedAnnotation(conditionalAnns, context) != null) {
             methodConfig.removeAnnotation(a -> a.declaration().name().equals(Produces.class.getName()));
             return;
         }
@@ -95,8 +92,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             return;
         }
 
-        String producerId = producerId(fieldInfo.declaringClass().name(), fieldInfo.name());
-        discoveredProducers.add(producerId);
+        recordDeclaringClass(fieldInfo.declaringClass().name());
 
         List<AnnotationInfo> conditionalAnns = unwrapConditionalAnnotations(fieldInfo.annotations());
         if (conditionalAnns.isEmpty()) {
@@ -104,8 +100,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
 
         ConditionContext context = createBuildContext(fieldInfo);
-        if (!evaluateAllAnnotations(conditionalAnns, context)) {
-            discoveredProducers.remove(producerId);
+        if (unmatchedAnnotation(conditionalAnns, context) != null) {
             fieldConfig.removeAnnotation(a -> a.declaration().name().equals(Produces.class.getName()));
             return;
         }
@@ -126,14 +121,32 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                 continue;
             }
             ConditionContext context = createBuildContext(target);
-            if (!evaluateAllAnnotations(anns, context)) {
-                messages.error(describe(target) + " failed its @Conditional check after full bean registration.");
+            AnnotationInfo failed = unmatchedAnnotation(anns, context);
+            if (failed != null) {
+                messages.error(describe(target) + " failed condition " + failed.declaration().name()
+                        + " after full bean registration.");
             }
         }
     }
 
-    private String producerId(String declaringClass, String memberName) {
-        return declaringClass + "#" + memberName;
+    /**
+     * Records a class seen from a producer. Class enhancement may already have rejected it, and this must not
+     * put that class back. The container does not promise that class enhancement runs first, so a class that
+     * has not been rejected yet is recorded here.
+     */
+    private void recordDeclaringClass(String className) {
+        synchronized (discoveredClasses) {
+            if (!rejectedClasses.contains(className)) {
+                discoveredClasses.add(className);
+            }
+        }
+    }
+
+    private void rejectClass(String className) {
+        synchronized (discoveredClasses) {
+            discoveredClasses.remove(className);
+            rejectedClasses.add(className);
+        }
     }
 
     private String describe(AnnotationTarget target) {
@@ -235,13 +248,16 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
     }
 
-    private boolean evaluateAllAnnotations(List<AnnotationInfo> conditionalAnns, ConditionContext context) {
+    /**
+     * @return the first conditional annotation that does not match, or {@code null} when every one matches
+     */
+    private AnnotationInfo unmatchedAnnotation(List<AnnotationInfo> conditionalAnns, ConditionContext context) {
         for (AnnotationInfo customAnn : conditionalAnns) {
             String name = customAnn.declaration().name();
 
             if (Conditional.class.getName().equals(name)) {
                 if (!evaluateConditionalMeta(customAnn, customAnn, context)) {
-                    return false;
+                    return customAnn;
                 }
                 continue;
             }
@@ -253,7 +269,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                         if (isNested(element)) {
                             AnnotationInfo meta = element.asNestedAnnotation();
                             if (!evaluateConditionalMeta(meta, customAnn, context)) {
-                                return false;
+                                return customAnn;
                             }
                         }
                     }
@@ -266,7 +282,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             if (customDecl.hasAnnotation(Conditional.class)) {
                 AnnotationInfo meta = customDecl.annotation(Conditional.class);
                 if (meta != null && !evaluateConditionalMeta(meta, customAnn, context)) {
-                    return false;
+                    return customAnn;
                 }
             }
 
@@ -279,7 +295,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                             if (isNested(element)) {
                                 AnnotationInfo meta = element.asNestedAnnotation();
                                 if (!evaluateConditionalMeta(meta, customAnn, context)) {
-                                    return false;
+                                    return customAnn;
                                 }
                             }
                         }
@@ -287,7 +303,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                 }
             }
         }
-        return true;
+        return null;
     }
 
     private boolean isNested(AnnotationMember member) {
@@ -321,15 +337,16 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
 
         for (AnnotationMember conditionMember : safeArray(valueMember)) {
+            String conditionClassName = "<unknown>";
             try {
-                String conditionClassName = conditionMember.asType().asClass().declaration().name();
+                conditionClassName = conditionMember.asType().asClass().declaration().name();
                 Class<?> clazz = Class.forName(conditionClassName, false, Thread.currentThread().getContextClassLoader());
                 Condition condition = (Condition) clazz.getDeclaredConstructor().newInstance();
                 if (!condition.matches(context, proxy)) {
                     return false;
                 }
             } catch (Exception e) {
-                throw new RuntimeException("Build-time condition evaluation failed for conditional annotation", e);
+                throw new RuntimeException("Build-time condition evaluation failed for " + conditionClassName, e);
             }
         }
         return true;
@@ -376,18 +393,12 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                             );
                 }
 
-                boolean classMatch = discoveredClasses.stream()
+                if (qualifiers.length > 0) {
+                    return false;
+                }
+                return discoveredClasses.stream()
                         .filter(name -> !(currentTarget instanceof ClassInfo ci && ci.name().equals(name)))
                         .anyMatch(name -> targetTypeName.equals(name) || isKnownAssignable(name, targetTypeName));
-                if (classMatch) {
-                    // qualifier info for discovered class fallback is limited; best-effort
-                    if (qualifiers.length == 0) {
-                        return true;
-                    }
-                }
-
-                return discoveredProducers.stream()
-                        .anyMatch(id -> id.contains("#") && targetTypeName != null && false);
             }
         };
     }
@@ -398,7 +409,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             Class<?> target = Class.forName(targetTypeName, false, Thread.currentThread().getContextClassLoader());
             return target.isAssignableFrom(candidate);
         } catch (Throwable ignored) {
-            return candidateName.equals(targetTypeName);
+            return false;
         }
     }
 
@@ -443,7 +454,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         for (Type superInterface : classInfo.superInterfaces()) {
             if (superInterface.isClass()
                     && isSubtypeOf(superInterface.asClass().declaration(), targetTypeName)) {
-            return true;
+                return true;
             }
         }
         return false;
@@ -453,17 +464,14 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             Collection<AnnotationInfo> presentAnnotations,
             Class<? extends Annotation>[] requiredQualifiers) {
 
+        if (requiredQualifiers.length == 0) {
+            return true;
+        }
+
         List<AnnotationInfo> typeSafeQualifiers = presentAnnotations.stream()
                 .filter(ann -> ann.declaration() != null && ann.declaration().hasAnnotation(Qualifier.class))
                 .filter(ann -> !ann.name().equals(jakarta.inject.Named.class.getName()))
                 .toList();
-
-        if (requiredQualifiers.length == 0) {
-            boolean hasCustomQualifier = typeSafeQualifiers.stream()
-                    .anyMatch(q -> !q.name().equals(Any.class.getName()));
-            return !hasCustomQualifier || typeSafeQualifiers.stream()
-                    .anyMatch(q -> q.name().equals(Default.class.getName()));
-        }
 
         for (Class<? extends Annotation> required : requiredQualifiers) {
             if (required.equals(Any.class)) {

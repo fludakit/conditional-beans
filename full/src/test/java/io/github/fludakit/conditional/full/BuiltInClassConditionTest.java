@@ -26,10 +26,22 @@ class BuiltInClassConditionTest {
     public static class PresentClassBean {
     }
 
+    /** Enabled, the class literal is on the classpath. */
+    @ApplicationScoped
+    @ConditionalOnClass(String.class)
+    public static class PresentClassLiteralBean {
+    }
+
     /** Disabled, the class is not on the classpath. */
     @ApplicationScoped
     @ConditionalOnClass(name = "com.github.fludakit.NotOnTheClasspath")
     public static class MissingClassBean {
+    }
+
+    /** Disabled, one of the two required classes is absent. */
+    @ApplicationScoped
+    @ConditionalOnClass(value = String.class, name = "com.github.fludakit.NotOnTheClasspath")
+    public static class MixedClassBean {
     }
 
     /** Enabled, the class is not on the classpath. */
@@ -48,7 +60,9 @@ class BuiltInClassConditionTest {
     WeldInitiator weld = WeldInitiator.from(
             FullConditionalExtension.class,
             PresentClassBean.class,
+            PresentClassLiteralBean.class,
             MissingClassBean.class,
+            MixedClassBean.class,
             MissingClassAllowedBean.class,
             PresentClassRejectedBean.class).build();
 
@@ -58,7 +72,9 @@ class BuiltInClassConditionTest {
     @Test
     void theClasspathDecidesWhichBeansAreDeployed() {
         assertThat(beanManager.getBeans(PresentClassBean.class)).hasSize(1);
+        assertThat(beanManager.getBeans(PresentClassLiteralBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(MissingClassBean.class)).isEmpty();
+        assertThat(beanManager.getBeans(MixedClassBean.class)).isEmpty();
         assertThat(beanManager.getBeans(MissingClassAllowedBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(PresentClassRejectedBean.class)).isEmpty();
     }

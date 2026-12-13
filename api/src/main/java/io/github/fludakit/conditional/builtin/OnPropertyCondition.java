@@ -12,11 +12,34 @@ public final class OnPropertyCondition implements Condition<ConditionalOnPropert
 
     @Override
     public boolean matches(ConditionContext context, ConditionalOnProperty annotation) {
-        Optional<String> value = context.getProperty(annotation.name());
-        if (value.isEmpty()) {
+        String[] names = annotation.name();
+        if (names.length == 0) {
             return false;
         }
         String expected = annotation.havingValue();
-        return expected.isEmpty() || value.get().equalsIgnoreCase(expected);
+        for (String name : names) {
+            Optional<String> value = context.getProperty(name);
+            if (value.isEmpty()) {
+                if (!annotation.matchIfMissing()) {
+                    return false;
+                }
+                continue;
+            }
+            if (!matchesValue(value.get(), expected)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A set {@code havingValue} must equal the entry, ignoring case. When it is omitted, any present value
+     * matches except {@code false}, also ignoring case.
+     */
+    private static boolean matchesValue(String value, String expected) {
+        if (!expected.isEmpty()) {
+            return value.equalsIgnoreCase(expected);
+        }
+        return !"false".equalsIgnoreCase(value);
     }
 }

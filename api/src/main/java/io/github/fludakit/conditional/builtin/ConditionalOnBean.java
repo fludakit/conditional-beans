@@ -10,11 +10,41 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Enables a bean only when the named beans are part of the deployment.
+ * Activates the annotated element when a bean of every named type is part of the deployment.
  * <p>
- * Every named type has to have a bean. The presence is decided by the deployment model, which describes the
- * beans that <em>could</em> be part of the deployment, so a bean that is itself disabled by a condition
- * still counts as present. The answer never depends on the order in which the beans are declared.
+ * The condition matches when every type in {@link #value()} has a bean that satisfies {@link #qualifiers()}.
+ * An empty type list matches. The element under test is left out of the lookup. Another bean of the same
+ * type still matches.
+ * </p>
+ * <p>
+ * A bean satisfies a type when one of its bean types is that type or a subtype. A producer is a bean of the
+ * type it produces. {@code @Typed} restricts those types, and {@code Object} remains one of them.
+ * </p>
+ * <p>
+ * Qualifiers are matched as follows. The same list applies to every type:
+ * </p>
+ * <ul>
+ * <li>An empty list matches by type. A bean that carries only a custom qualifier still matches.</li>
+ * <li>A non-empty list matches a bean that carries every listed qualifier.</li>
+ * <li>{@code @Any} may be listed. Every bean has it.</li>
+ * <li>{@code @Default} is present when the bean has no qualifier other than {@code @Named}.</li>
+ * <li>{@code @Named} is not part of the match. A bean declared {@code @Named} is seen with {@code @Default}
+ * when it has no other qualifier, and a requirement of {@code @Named} does not select it.</li>
+ * </ul>
+ * <p>
+ * The lookup uses the potential bean set: the beans that could be part of the deployment. Declaration order
+ * does not change the answer. A bean disabled by its own condition still counts as present.
+ * </p>
+ * <p>
+ * CDI Full reads that set once, after every candidate has been collected. CDI Lite reads discovered classes
+ * first, and reads registered beans only for a condition that already matched. On that first read a qualifier
+ * list matches nothing, and a producer is visible only as its declaring class. A lookup that needs a
+ * qualifier, or a produced type that no discovered class has, does not match on that read and is not tried
+ * again.
+ * </p>
+ * <p>
+ * Together with every other {@link io.github.fludakit.conditional.Conditional} on the element, this condition
+ * has to match.
  * </p>
  *
  * <pre>{@code
@@ -33,9 +63,25 @@ import java.lang.annotation.Target;
 
 public @interface ConditionalOnBean {
 
-    /** Bean types that must exist in the container. */
+    /**
+     * Bean types that must be present.
+     * <p>
+     * Every type must have a matching bean. The same {@link #qualifiers()} apply to each type. An empty list
+     * matches.
+     * </p>
+     *
+     * @return the bean types that must be present
+     */
     Class<?>[] value();
 
-    /** Qualifier annotation types required on the matching beans. */
+    /**
+     * Qualifier types the matching bean must carry.
+     * <p>
+     * An empty list matches by type. Otherwise every listed qualifier must be present. {@code @Any},
+     * {@code @Default}, and {@code @Named} follow the rules on this annotation.
+     * </p>
+     *
+     * @return the required qualifier types
+     */
     Class<? extends Annotation>[] qualifiers() default {};
 }

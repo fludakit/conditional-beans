@@ -9,19 +9,29 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Enables a bean only when the named configuration entries are <em>not</em> configured.
+ * Activates the annotated element when every named configuration entry is absent.
  * <p>
- * Every named entry has to be missing. The counterpart of this annotation is
- * {@link ConditionalOnProperty}, which requires the entries to be present.
+ * Each name is resolved the same way as {@link ConditionalOnProperty}: the system property, then the
+ * environment variable of that name, then the relaxed {@code APP_COUNTRY} form of a dotted name. A resolved
+ * value of any kind is present, including {@code false} and an empty string.
+ * </p>
+ * <ul>
+ * <li>Every name in {@link #name()} must be absent. One present name fails the condition.</li>
+ * <li>An empty name list matches, because no entry is present.</li>
+ * </ul>
+ * <p>
+ * Together with every other {@link io.github.fludakit.conditional.Conditional} on the element, this condition
+ * has to match.
  * </p>
  *
  * <pre>{@code
  * @ApplicationScoped
- * @ConditionalOnMissingProperty(name = "app.legacy")
- * public class ModernTaxCalculator implements TaxCalculator {
+ * @ConditionalOnMissingProperty(name = "app.country")
+ * public class UnconfiguredTaxCalculator implements TaxCalculator {
  * }
  * }</pre>
-
+ *
+ * @see ConditionalOnProperty
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -31,7 +41,10 @@ import java.lang.annotation.Target;
 public @interface ConditionalOnMissingProperty {
 
     /**
-     * The names of the configuration entries that have to be missing.
+     * The names of the configuration entries that have to be absent.
+     * <p>
+     * Every name must fail to resolve. An empty list matches.
+     * </p>
      *
      * @return the entry names
      */

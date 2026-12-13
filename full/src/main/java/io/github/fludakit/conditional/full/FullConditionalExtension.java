@@ -25,7 +25,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -45,8 +44,8 @@ public class FullConditionalExtension implements Extension {
     private final Set<BeanCandidate> discoveredCandidates = ConcurrentHashMap.newKeySet();
 
     /**
-     * Step 1: Record all non-vetoed bean classes and @Produces methods/fields during ProcessAnnotatedType,
-     * which completes completely BEFORE ProcessBeanAttributes begins.
+     * Records non-vetoed bean classes and {@code @Produces} methods and fields during
+     * {@code ProcessAnnotatedType}, which finishes before {@code ProcessBeanAttributes} begins.
      */
     public <T> void collectCandidates(@Observes ProcessAnnotatedType<T> pat) {
         AnnotatedType<T> annotatedType = pat.getAnnotatedType();
@@ -85,10 +84,10 @@ public class FullConditionalExtension implements Extension {
     }
 
     /**
-     * Step 2: Evaluate conditions in ProcessBeanAttributes against the pre-collected candidates.
-     * Avoids calling BeanManager.getBeans(), which is illegal during bootstrap.
+     * Evaluates conditions during {@code ProcessBeanAttributes} against the candidates collected earlier.
+     * {@code BeanManager.getBeans()} is illegal during bootstrap, so the extension does not call it.
      */
-    public <T> void evaluateRuntimeConditions(@Observes ProcessBeanAttributes<T> pba) {
+    public <T> void evaluateConditions(@Observes ProcessBeanAttributes<T> pba) {
         Annotated annotated = pba.getAnnotated();
         ConditionContext runtimeContext = createRuntimeContext(annotated);
 
