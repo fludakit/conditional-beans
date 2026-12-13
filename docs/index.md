@@ -125,7 +125,7 @@ A read-only view of the deployment data available during evaluation. It exposes 
 | `@ConditionalOnMissingBean(T.class)` | every named bean type has **no** bean in the deployment. |
 | `@ConditionalOnClass(Foo.class)` or `@ConditionalOnClass(name = "...")` | every named class is on the classpath. |
 | `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
-| `@ConditionalOnProperty(name = "...", havingValue = "...")` | the configuration entry is present, and has the expected value when `havingValue` is set. |
+| `@ConditionalOnProperty(name = "...", havingValue = "...", matchIfMissing = false)` | the configuration entry is present, and has the expected value when `havingValue` is set. A missing entry matches only when `matchIfMissing` is `true`. |
 | `@ConditionalOnMissingProperty(name = "...")` | the named configuration entries are **absent**. |
 
 !!! note "Classes are named, not referenced"

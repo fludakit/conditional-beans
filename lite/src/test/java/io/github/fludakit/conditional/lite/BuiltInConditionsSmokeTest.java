@@ -7,6 +7,7 @@ import io.github.fludakit.conditional.builtin.ConditionalOnMissingClass;
 import io.github.fludakit.conditional.builtin.ConditionalOnMissingProperty;
 import io.github.fludakit.conditional.builtin.ConditionalOnProperty;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.se.SeContainer;
 import org.jboss.weld.bootstrap.spi.BeanDiscoveryMode;
 import org.jboss.weld.environment.se.Weld;
@@ -29,6 +30,16 @@ class BuiltInConditionsSmokeTest {
     @ApplicationScoped
     @ConditionalOnProperty(name = "lite.smoke.enabled", havingValue = "true")
     public static class PropertyMatchBean {
+    }
+
+    @ApplicationScoped
+    @ConditionalOnProperty(name = "lite.smoke.optional", matchIfMissing = true)
+    public static class MatchIfMissingBean {
+    }
+
+    @ApplicationScoped
+    @ConditionalOnProperty(name = "lite.smoke.enabled", havingValue = "false", matchIfMissing = true)
+    public static class MatchIfMissingMismatchBean {
     }
 
     @ApplicationScoped
@@ -61,6 +72,13 @@ class BuiltInConditionsSmokeTest {
         System.setProperty("lite.smoke.enabled", "true");
         try (SeContainer container = container()) {
             assertThat(container.getBeanContainer().getBeans(PropertyMatchBean.class)).hasSize(1);
+            var matchIfMissing = container.getBeanContainer().getBeans(MatchIfMissingBean.class);
+            assertThat(matchIfMissing).hasSize(1);
+            assertThat(matchIfMissing.iterator().next().getScope()).isEqualTo(ApplicationScoped.class);
+            // Weld keeps a discovered class after its annotations are removed, as a @Dependent bean.
+            var mismatch = container.getBeanContainer().getBeans(MatchIfMissingMismatchBean.class);
+            assertThat(mismatch).hasSize(1);
+            assertThat(mismatch.iterator().next().getScope()).isEqualTo(Dependent.class);
             assertThat(container.getBeanContainer().getBeans(MissingPropertyBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(ClassPresentBean.class)).hasSize(1);
             assertThat(container.getBeanContainer().getBeans(MissingClassBean.class)).hasSize(1);

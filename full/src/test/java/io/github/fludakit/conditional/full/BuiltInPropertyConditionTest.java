@@ -58,6 +58,24 @@ class BuiltInPropertyConditionTest {
     public static class MissingEntryBean {
     }
 
+    /** Enabled, the entry is missing and {@code matchIfMissing} is true. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = "app.optional", matchIfMissing = true)
+    public static class OptionalFeatureBean {
+    }
+
+    /** Enabled, the entry is present with the expected value, ignoring case. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = "app.country", havingValue = "br", matchIfMissing = true)
+    public static class CountryMatchIfMissingBean {
+    }
+
+    /** Disabled, the entry is present but does not have the expected value. */
+    @ApplicationScoped
+    @ConditionalOnProperty(name = "app.country", havingValue = "PT", matchIfMissing = true)
+    public static class CountryMismatchDespiteMissingBean {
+    }
+
     /** Enabled, the entry is not configured. */
     @ApplicationScoped
     @ConditionalOnMissingProperty(name = "app.absent")
@@ -89,6 +107,9 @@ class BuiltInPropertyConditionTest {
             PortugalTaxCalculator.class,
             ModeBean.class,
             MissingEntryBean.class,
+            OptionalFeatureBean.class,
+            CountryMatchIfMissingBean.class,
+            CountryMismatchDespiteMissingBean.class,
             AbsentEntryBean.class,
             ConfiguredEntryBean.class,
             MessageProducer.class).build();
@@ -102,6 +123,9 @@ class BuiltInPropertyConditionTest {
         assertThat(beanManager.getBeans(PortugalTaxCalculator.class)).isEmpty();
         assertThat(beanManager.getBeans(ModeBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(MissingEntryBean.class)).isEmpty();
+        assertThat(beanManager.getBeans(OptionalFeatureBean.class)).hasSize(1);
+        assertThat(beanManager.getBeans(CountryMatchIfMissingBean.class)).hasSize(1);
+        assertThat(beanManager.getBeans(CountryMismatchDespiteMissingBean.class)).isEmpty();
         assertThat(beanManager.getBeans(AbsentEntryBean.class)).hasSize(1);
         assertThat(beanManager.getBeans(ConfiguredEntryBean.class)).isEmpty();
     }

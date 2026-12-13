@@ -169,12 +169,12 @@ The context exposes only the deployment data needed at bootstrap/build time:
 
 ## Built-in conditions
 
-The package `io.github.fludakit.conditional.full.builtin` carries the conditions that most applications need.
+The package `io.github.fludakit.conditional.builtin` carries the conditions that most applications need.
 They follow the Spring naming, and each of them has a counterpart that inverts it.
 
 | Annotation | The bean is enabled when |
 |---|---|
-| `@ConditionalOnProperty(name, havingValue)` | the named configuration entry is present and, when `havingValue` is given, has that value |
+| `@ConditionalOnProperty(name, havingValue, matchIfMissing)` | the named configuration entry is present and, when `havingValue` is given, has that value. A missing entry matches only when `matchIfMissing` is `true` |
 | `@ConditionalOnMissingProperty(name)` | every named configuration entry is **not** configured |
 | `@ConditionalOnClass(name)` | every named class is on the classpath |
 | `@ConditionalOnMissingClass(name)` | every named class is **not** on the classpath |
@@ -204,9 +204,19 @@ works for an optional dependency. The same applies to a condition of your own th
 may be absent - use `ConditionContext.hasClass(String)`.
 
 **`@ConditionalOnProperty` takes one entry.** `name` is a single entry and `havingValue` is the value it
-has to have, compared ignoring the case. An empty `havingValue` - the default - accepts any value, so the
-annotation asks for the presence of the entry and nothing more. The entries that are not required are covered
-by `@ConditionalOnMissingProperty`, which takes a list of names.
+has to have, compared ignoring the case. An empty `havingValue` - the default - accepts any present value,
+including `false`, so the annotation asks for the presence of the entry and nothing more.
+`matchIfMissing` defaults to `false`: a missing entry disables the bean. Set it to `true` to keep the bean
+when the entry is absent. A present entry is still checked against `havingValue`; `matchIfMissing` does not
+override a value that does not match. The entries that must be absent are covered by
+`@ConditionalOnMissingProperty`, which takes a list of names.
+
+```java
+@ApplicationScoped
+@ConditionalOnProperty(name = "app.legacy", havingValue = "true", matchIfMissing = true)
+public class LegacyTaxCalculator implements TaxCalculator {
+}
+```
 
 **`@ConditionalOnBean` and `@ConditionalOnMissingBean`** evaluate against the potential bean set of the deployment via `ConditionContext.hasBean(...)`. A bean vetoed by a condition may still count as present for evaluation, and matching can include qualifier types when the annotation specifies them.
 
@@ -409,6 +419,8 @@ be part of the deployment.
 ### Which conditions should the specification define?
 
 The API provides built-in conditions for common cases - property, class, and bean presence - each with an inverse counterpart, named after familiar Spring-style annotations. They are intentionally small and composable.
+
+`@ConditionalOnProperty` follows Spring Boot's `matchIfMissing`: a missing property matches only when that attribute is `true`. An empty `havingValue` still accepts any present value, including `false`. Spring Boot treats a present value of `false` as a non-match when `havingValue` is omitted; this API does not, so a boolean flag sets `havingValue` to `true`.
 
 One difference from Spring is worth pointing out. Spring's class conditions take `Class<?>` values, and they
 work because Spring reads the annotation metadata without loading the classes. CDI has no such reading: an

@@ -14,7 +14,7 @@ public final class OnPropertyCondition implements Condition<ConditionalOnPropert
     public boolean matches(ConditionContext context, ConditionalOnProperty annotation) {
         Optional<String> value = context.getProperty(annotation.name());
         if (value.isEmpty()) {
-            return false;
+            return annotation.matchIfMissing();
         }
         String expected = annotation.havingValue();
         return expected.isEmpty() || value.get().equalsIgnoreCase(expected);
