@@ -176,7 +176,7 @@ They follow the Spring naming, and each of them has a counterpart that inverts i
 
 | Annotation | The bean is enabled when |
 |---|---|
-| `@ConditionalOnProperty(name, havingValue, matchIfMissing)` | every named configuration entry is present and, when `havingValue` is given, has that value. A missing entry matches only when `matchIfMissing` is `true` |
+| `@ConditionalOnProperty(name, havingValue, matchIfMissing)` | every named configuration entry is present and, when `havingValue` is given, has that value. When `havingValue` is omitted, a present value of `false` does not match. A missing entry matches only when `matchIfMissing` is `true` |
 | `@ConditionalOnMissingProperty(name)` | every named configuration entry is **not** configured |
 | `@ConditionalOnClass(value, name)` | every class literal and every named class is on the classpath |
 | `@ConditionalOnMissingClass(name)` | every named class is **not** on the classpath |
@@ -209,10 +209,11 @@ named with `name`. A condition of your own that tests for a class that may be ab
 `ConditionContext.hasClass(String)`.
 
 **`@ConditionalOnProperty` takes a list of names.** Every named entry has to match. `havingValue` is the
-value each present entry has to have, compared ignoring the case. An empty `havingValue` - the default -
-accepts any present value, including `false`. `matchIfMissing` defaults to `false`: a missing entry disables
-the bean. Set it to `true` to keep the bean when an entry is absent. A present entry is still checked
-against `havingValue`; `matchIfMissing` does not override a value that does not match. There is no prefix;
+value each present entry has to have, compared ignoring the case. When `havingValue` is omitted, a present
+entry matches unless its value is `false`, also ignoring case. Set `havingValue = "false"` when that value
+should match. `matchIfMissing` defaults to `false`: a missing entry disables the bean. Set it to `true` to
+keep the bean when an entry is absent. A present entry is still checked against `havingValue`;
+`matchIfMissing` does not override a value that does not match. There is no prefix;
 write the full name of each entry. The entries that must be absent are covered by
 `@ConditionalOnMissingProperty`, which takes a list of names.
 
@@ -425,7 +426,7 @@ be part of the deployment.
 
 The API provides built-in conditions for common cases - property, class, and bean presence - each with an inverse counterpart, named after familiar Spring-style annotations. They are intentionally small and composable.
 
-`@ConditionalOnProperty` follows Spring Boot's `matchIfMissing`: a missing property matches only when that attribute is `true`. An empty `havingValue` still accepts any present value, including `false`. Spring Boot treats a present value of `false` as a non-match when `havingValue` is omitted; this API does not, so a boolean flag sets `havingValue` to `true`.
+`@ConditionalOnProperty` follows Spring Boot. A missing property matches only when `matchIfMissing` is `true`. When `havingValue` is omitted, a present value of `false` does not match, ignoring case. Any other present value matches. Set `havingValue = "false"` when that value should match.
 
 `@ConditionalOnClass` takes class literals in `value` and fully qualified names in `name`. Every one of
 them has to be present. `@ConditionalOnMissingClass` takes class names in `name` only. Every one of them has

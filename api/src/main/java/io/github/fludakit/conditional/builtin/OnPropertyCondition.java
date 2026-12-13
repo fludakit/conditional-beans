@@ -25,10 +25,21 @@ public final class OnPropertyCondition implements Condition<ConditionalOnPropert
                 }
                 continue;
             }
-            if (!expected.isEmpty() && !value.get().equalsIgnoreCase(expected)) {
+            if (!matchesValue(value.get(), expected)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * A set {@code havingValue} must equal the entry, ignoring case. When it is omitted, any present value
+     * matches except {@code false}, also ignoring case.
+     */
+    private static boolean matchesValue(String value, String expected) {
+        if (!expected.isEmpty()) {
+            return value.equalsIgnoreCase(expected);
+        }
+        return !"false".equalsIgnoreCase(value);
     }
 }

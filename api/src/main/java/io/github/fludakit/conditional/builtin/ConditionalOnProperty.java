@@ -14,8 +14,9 @@ import java.lang.annotation.Target;
  * Property lookup is delegated to {@link io.github.fludakit.conditional.ConditionContext#getProperty(String)}.
  * Every name in {@link #name()} must match. There is no prefix; write the full name of each entry. An entry
  * must be present unless {@link #matchIfMissing()} is {@code true}. When {@link #havingValue()} is set, a
- * present entry must equal that value, ignoring case. An empty {@code havingValue} accepts any present value,
- * including {@code false}. {@code matchIfMissing} does not override a value that does not match.
+ * present entry must equal that value, ignoring case. An empty {@code havingValue} matches any present value
+ * except {@code false}, also ignoring case. {@code matchIfMissing} does not override a value that does not
+ * match.
  * </p>
  *
  * @see ConditionalOnMissingProperty
@@ -38,8 +39,8 @@ public @interface ConditionalOnProperty {
     String[] name();
 
     /**
-     * The value each present entry has to have. An empty value accepts any present value, including
-     * {@code false}.
+     * The value each present entry has to have. When this is empty, a present entry matches unless its value
+     * is {@code false}, ignoring case. Set this to {@code "false"} when that value should match.
      *
      * @return the expected value
      */
