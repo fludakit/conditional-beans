@@ -22,18 +22,18 @@ import java.lang.annotation.Target;
  * An empty qualifier list matches by type, including a bean that carries only a custom qualifier. A
  * non-empty list matches a bean that carries every listed qualifier. {@code @Any} may be listed, because
  * every bean has it. {@code @Default} is present when the bean has no qualifier other than {@code @Named}.
- * {@code @Named} is not part of the match.
+ * {@code @Named} is a qualifier of the match. The match compares qualifier types, not the name written in
+ * {@code @Named}.
  * </p>
  * <p>
  * The lookup uses the potential bean set. Declaration order does not change the answer. A bean disabled by
  * its own condition still counts as present, so it still makes this condition fail.
  * </p>
  * <p>
- * CDI Full reads that set once, after every candidate has been collected. CDI Lite reads discovered classes
- * first. On that first read a qualifier list matches nothing, and a producer is visible only as its
- * declaring class, so a missing-bean condition that asks for a qualifier or for a produced type matches.
- * A condition that matched is checked again after beans are registered. When a bean is present then,
- * validation reports an error.
+ * CDI Full reads that set once, after every candidate has been collected. CDI Lite records classes and
+ * producers while it enhances them, including their qualifiers. A condition that matched, and a bean
+ * condition that did not match, are checked again after beans are registered. When the answer is then a
+ * non-match, validation reports an error.
  * </p>
  * <p>
  * Together with every other {@link io.github.fludakit.conditional.Conditional} on the element, this condition

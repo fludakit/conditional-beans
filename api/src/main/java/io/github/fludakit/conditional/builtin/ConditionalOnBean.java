@@ -28,19 +28,18 @@ import java.lang.annotation.Target;
  * <li>A non-empty list matches a bean that carries every listed qualifier.</li>
  * <li>{@code @Any} may be listed. Every bean has it.</li>
  * <li>{@code @Default} is present when the bean has no qualifier other than {@code @Named}.</li>
- * <li>{@code @Named} is not part of the match. A bean declared {@code @Named} is seen with {@code @Default}
- * when it has no other qualifier, and a requirement of {@code @Named} does not select it.</li>
+ * <li>{@code @Named} is a qualifier of the match. A bean declared {@code @Named} also has {@code @Default}
+ * when it has no other qualifier. The match compares qualifier types, not the name written in {@code @Named}.</li>
  * </ul>
  * <p>
  * The lookup uses the potential bean set: the beans that could be part of the deployment. Declaration order
  * does not change the answer. A bean disabled by its own condition still counts as present.
  * </p>
  * <p>
- * CDI Full reads that set once, after every candidate has been collected. CDI Lite reads discovered classes
- * first, and reads registered beans only for a condition that already matched. On that first read a qualifier
- * list matches nothing, and a producer is visible only as its declaring class. A lookup that needs a
- * qualifier, or a produced type that no discovered class has, does not match on that read and is not tried
- * again.
+ * CDI Full reads that set once, after every candidate has been collected. CDI Lite records classes and
+ * producers while it enhances them, including their qualifiers. A bean condition that does not match during
+ * that pass is checked again after beans are registered. When it still does not match, validation reports an
+ * error.
  * </p>
  * <p>
  * Together with every other {@link io.github.fludakit.conditional.Conditional} on the element, this condition

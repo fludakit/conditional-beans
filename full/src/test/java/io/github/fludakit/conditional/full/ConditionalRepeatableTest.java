@@ -167,6 +167,33 @@ class ConditionalRepeatableTest {
     }
 
     @Test
+    void aRepeatedConditionReceivesEachConditionalAnnotation() {
+        try (jakarta.enterprise.inject.se.SeContainer container = new org.jboss.weld.environment.se.Weld()
+                .disableDiscovery()
+                .addExtensions(FullConditionalExtension.class)
+                .addBeanClass(ReadsConditional.class)
+                .initialize()) {
+            assertThat(container.getBeanManager().getBeans(ReadsConditional.class)).hasSize(1);
+        }
+    }
+
+    /** A condition that reads the {@code @Conditional} annotation it was declared with. */
+    public static class ReadsConditionalAnnotation implements io.github.fludakit.conditional.Condition<Conditional> {
+
+        @Override
+        public boolean matches(io.github.fludakit.conditional.ConditionContext context, Conditional annotation) {
+            return annotation.value().length == 1;
+        }
+    }
+
+    /** Enabled, each repeated condition is handed its own {@code @Conditional}. */
+    @ApplicationScoped
+    @Conditional(ReadsConditionalAnnotation.class)
+    @Conditional(ReadsConditionalAnnotation.class)
+    public static class ReadsConditional {
+    }
+
+    @Test
     void theContainerStaysInvisibleForTheContainer() {
         for (Bean<?> bean : beanManager.getBeans(BothMatch.class)) {
             assertThat(bean.getStereotypes()).contains(Conditional.class);

@@ -46,7 +46,8 @@ public interface ConditionContext {
      *
      * @param beanClass  the bean type to look up
      * @param qualifiers qualifier annotation types required on the matching bean; if empty, the lookup matches
-     *                   by type
+     *                   by type. {@code @Named} is one of those types. The name written in {@code @Named} is
+     *                   not compared.
      * @return {@code true} if a matching bean exists; {@code false} otherwise
      */
     @SuppressWarnings("unchecked")

@@ -133,6 +133,27 @@ class BuiltInConditionsSmokeTest {
         }
     }
 
+    /** A bean that requires the qualified marker. */
+    @ApplicationScoped
+    @ConditionalOnBean(value = QualifiedMarker.class, qualifiers = Blue.class)
+    public static class NeedsBlueMarker {
+    }
+
+    @Test
+    void aQualifierListMatchesTheQualifiedBean() {
+        try (SeContainer container = new Weld()
+                .disableDiscovery()
+                .setBeanDiscoveryMode(BeanDiscoveryMode.ANNOTATED)
+                .setClassLoader(Thread.currentThread().getContextClassLoader())
+                .addBeanClass(QualifiedMarker.class)
+                .addBeanClass(NeedsBlueMarker.class)
+                .initialize()) {
+            var beans = container.getBeanContainer().getBeans(NeedsBlueMarker.class);
+            assertThat(beans).hasSize(1);
+            assertThat(beans.iterator().next().getScope()).isEqualTo(ApplicationScoped.class);
+        }
+    }
+
     @Test
     void anEmptyQualifierListMatchesAQualifiedBean() {
         try (SeContainer container = new Weld()

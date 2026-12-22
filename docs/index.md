@@ -115,7 +115,7 @@ A read-only view of the deployment data available during evaluation. It exposes 
 | `hasClass(String... className)` | whether all named classes are available to the deployment. |
 | `hasBean(Class<?> beanClass, Class<? extends Annotation>... qualifiers)` | whether a bean of the given type and qualifiers is part of the deployment. |
 
-`hasBean` answers from the **potential deployment model**: the answer never depends on declaration order, and a bean that is later vetoed by a condition still counts as present for evaluation purposes.
+`hasBean` answers from the **potential deployment model**: the answer never depends on declaration order, and a bean that is later vetoed by a condition still counts as present for evaluation purposes. An empty qualifier list matches by type. A qualifier list, including `@Named`, must be present on the bean. CDI Lite checks a bean condition again after registration when the first check did not match.
 
 ## Built-in conditions
 

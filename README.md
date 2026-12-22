@@ -294,13 +294,12 @@ extension**, which evaluates the conditions while the application is built:
 
 The third step exists because the discovery step of a build compatible extension cannot enumerate the
 classes of the deployment, so the extension collects them itself while it enhances them. The bean graph is
-therefore incomplete while the conditions are evaluated, and a condition that depends on it may be decided
-too early. When that happens the build fails with a message that names the element and the condition,
-instead of deploying a bean that the conditions do not allow.
+therefore incomplete while the conditions are evaluated. A bean condition that does not match during that
+pass is checked again after beans are registered. When it still does not match, the build fails with a
+message that names the element and the condition.
 
-A condition of the CDI Lite path is evaluated against the classes the build has seen, not against the beans
-the container has registered. A condition that asks for the beans of the deployment is therefore
-order-sensitive, and the validation step is what makes the difference visible.
+A condition of the CDI Lite path first sees the classes and producers the build has enhanced, including
+their qualifiers. The validation step then reads the beans the container has registered.
 
 ### Deliberate limitations
 
@@ -334,7 +333,7 @@ Failing fast is deliberate - a silently disabled bean is far harder to diagnose 
 | Condition class has no no-argument constructor | `DefinitionException` (CDI Full), `DeploymentException` (CDI Lite), naming the condition class |
 | Condition constructor throws | the same exception, with the original cause |
 | `Condition.matches(...)` throws | the same exception, with the original cause |
-| A CDI Lite condition depends on the bean graph and the answer changed | a deployment problem naming the element and the condition |
+| A CDI Lite bean condition does not match after beans are registered | a deployment problem naming the element and the condition |
 
 ---
 
