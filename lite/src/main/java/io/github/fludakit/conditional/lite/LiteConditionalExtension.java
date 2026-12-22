@@ -4,18 +4,26 @@ import io.github.fludakit.conditional.Condition;
 import io.github.fludakit.conditional.ConditionContext;
 import io.github.fludakit.conditional.Conditional;
 import io.github.fludakit.conditional.Conditionals;
+import io.github.fludakit.conditional.Fallback;
+import io.github.fludakit.conditional.internal.Regular;
 
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.NormalScope;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Produces;
+import jakarta.enterprise.inject.Stereotype;
 import jakarta.enterprise.inject.Vetoed;
 import jakarta.enterprise.inject.build.compatible.spi.BeanInfo;
 import jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension;
 import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
+import jakarta.enterprise.inject.build.compatible.spi.Discovery;
 import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
 import jakarta.enterprise.inject.build.compatible.spi.FieldConfig;
 import jakarta.enterprise.inject.build.compatible.spi.Messages;
 import jakarta.enterprise.inject.build.compatible.spi.MethodConfig;
 import jakarta.enterprise.inject.build.compatible.spi.Registration;
+import jakarta.enterprise.inject.build.compatible.spi.ScannedClasses;
+import jakarta.enterprise.inject.build.compatible.spi.Types;
 import jakarta.enterprise.inject.build.compatible.spi.Validation;
 import jakarta.enterprise.lang.model.AnnotationInfo;
 import jakarta.enterprise.lang.model.AnnotationMember;
@@ -25,6 +33,7 @@ import jakarta.enterprise.lang.model.declarations.FieldInfo;
 import jakarta.enterprise.lang.model.declarations.MethodInfo;
 import jakarta.enterprise.lang.model.types.Type;
 import jakarta.inject.Qualifier;
+import jakarta.inject.Scope;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -40,6 +49,12 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
     private final Set<String> rejectedClasses = ConcurrentHashMap.newKeySet();
     private final Set<BeanInfo> registeredBeans = ConcurrentHashMap.newKeySet();
     private final Set<AnnotationTarget> deferredConditionalTargets = ConcurrentHashMap.newKeySet();
+    private final Fallbacks fallbacks = new Fallbacks();
+
+    @Discovery
+    public void discoverRegularQualifier(ScannedClasses classes) {
+        classes.add(Regular.class.getName());
+    }
 
     @Enhancement(types = Object.class, withSubtypes = true)
     public void enhanceClass(ClassConfig classConfig) {
@@ -54,8 +69,11 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         ConditionContext context = createBuildContext(classInfo);
         if (unmatchedAnnotation(conditionalAnns, context) != null) {
             rejectClass(classInfo.name());
-            classConfig.removeAllAnnotations();
-            classConfig.addAnnotation(Vetoed.class);
+            if (classInfo.hasAnnotation(Fallback.class)) {
+                Fallbacks.disable(classConfig);
+            } else {
+                classConfig.removeAllAnnotations().addAnnotation(Vetoed.class);
+            }
             return;
         }
 
@@ -106,6 +124,21 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
         }
 
         deferredConditionalTargets.add(fieldInfo);
+    }
+
+    // Conditions run at the default priority (2500). Index surviving candidates
+    // before qualifying beans and single-valued injection points.
+    @Priority(2600)
+    @Enhancement(types = Object.class, withSubtypes = true,
+            withAnnotations = { NormalScope.class, Scope.class, Stereotype.class, Produces.class })
+    public void indexCandidates(ClassInfo type, Types types) {
+        fallbacks.index(type, types);
+    }
+
+    @Priority(2700)
+    @Enhancement(types = Object.class, withSubtypes = true)
+    public void resolveFallbacks(ClassConfig config) {
+        fallbacks.configure(config);
     }
 
     @Registration(types = Object.class)

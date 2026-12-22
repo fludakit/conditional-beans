@@ -19,7 +19,7 @@ Part of the [FluDa](https://fludakit.github.io/) toolkit — [module source](htt
 
 | Artifact | Package | What it is |
 |---|---|---|
-| `fluda-conditional-beans-api` | `io.github.fludakit.conditional` | Core API (`@Conditional`, `@Conditionals`, `Condition`, `ConditionContext`) and the built-in conditional annotations with their condition implementations. |
+| `fluda-conditional-beans-api` | `io.github.fludakit.conditional` | Core API (`@Conditional`, `@Conditionals`, `Condition`, `ConditionContext`), `@Fallback` and the built-in conditions. |
 | `fluda-conditional-beans-full` | `io.github.fludakit.conditional.full` | CDI Full runtime: portable extension that evaluates conditions at bootstrap and vetoes non-matching beans and producers. |
 | `fluda-conditional-beans-lite` | `io.github.fludakit.conditional.lite` | CDI Lite runtime: build compatible extension that evaluates conditions during build/enhancement with deferred validation. |
 
@@ -36,6 +36,29 @@ An injection point that requires a vetoed bean fails the deployment with an unsa
 Each runtime registers itself. The full artifact lists its portable extension in `META-INF/services/jakarta.enterprise.inject.spi.Extension`. The lite artifact lists its build compatible extension in `META-INF/services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension`. A deployment that has the artifact on the classpath picks the extension up with nothing else to enable.
 
 ## The API
+
+### `@Fallback`
+
+Mark a scoped bean class, `@Produces` method or `@Produces` field with
+`io.github.fludakit.conditional.Fallback` to supply a default:
+
+```java
+@ApplicationScoped
+@Fallback
+public class LocalStorage implements Storage {
+}
+```
+
+Like [Spring Framework's `@Fallback`](https://docs.spring.io/spring-framework/reference/core/beans/annotation-config/autowired-primary.html),
+this marker affects **single-valued injection**, not registration. `@Inject Storage` gets the
+unique regular bean matching its type and qualifiers, or `LocalStorage` if it is the only match.
+With both present, `@Inject LocalStorage` still works and `@Inject Instance<Storage>` can iterate
+over both. Multiple regular beans, or multiple fallbacks alone, can still be ambiguous.
+
+Conditions still apply to each bean. For conditional registration, use `@ConditionalOnMissingBean`.
+The prototype cannot change CDI's programmatic resolution: `Instance.get()` can be ambiguous even
+when direct injection succeeds. On Weld, use CDI Full for cross-class fallback selection; Weld's
+Lite adapter can process an injection point before seeing all candidates.
 
 ### `@Conditional`
 

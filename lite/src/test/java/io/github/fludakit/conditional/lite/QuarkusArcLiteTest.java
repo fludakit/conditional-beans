@@ -1,5 +1,6 @@
 package io.github.fludakit.conditional.lite;
 
+import io.github.fludakit.conditional.lite.fallback.FallbackFixtures;
 import io.github.fludakit.conditional.lite.fixtures.LiteFixtures;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
@@ -18,6 +19,33 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @QuarkusTest
 class QuarkusArcLiteTest {
+
+    @Inject
+    FallbackFixtures.Client client;
+
+    @Inject
+    Instance<FallbackFixtures.Service> services;
+
+    @Inject
+    Instance<FallbackFixtures.Label> labels;
+
+    @Inject
+    Instance<FallbackFixtures.Token> tokens;
+
+    @Test
+    void singleInjectionPrefersRegularAndIterationStillIncludesFallbacks() {
+        assertThat(client.service.name()).isEqualTo("custom");
+        assertThat(client.label.value()).isEqualTo("custom");
+        assertThat(services.stream().map(FallbackFixtures.Service::name)).containsExactlyInAnyOrder("default", "custom");
+        assertThat(labels.stream().map(FallbackFixtures.Label::value)).containsExactlyInAnyOrder("default", "custom");
+        assertThat(tokens.get().value()).isEqualTo("default");
+    }
+
+    @Test
+    void preferenceRespectsQualifierValues() {
+        assertThat(client.east.value()).isEqualTo("custom east");
+        assertThat(client.west.value()).isEqualTo("default west");
+    }
 
     @Inject
     Instance<LiteFixtures.Message> messages;
