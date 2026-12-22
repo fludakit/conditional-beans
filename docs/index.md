@@ -114,6 +114,7 @@ A read-only view of the deployment data available during evaluation. It exposes 
 | `getProperty(String key)` | the value of a configuration property. A dotted key is also matched in a relaxed environment-variable form, so `app.country` and `APP_COUNTRY` both resolve. |
 | `hasClass(String... className)` | whether all named classes are available to the deployment. |
 | `hasBean(Class<?> beanClass, Class<? extends Annotation>... qualifiers)` | whether a bean of the given type and qualifiers is part of the deployment. |
+| `hasBean(String beanName)` | whether a bean with that CDI name is part of the deployment. |
 
 `hasBean` answers from the **potential deployment model**: the answer never depends on declaration order, and a bean that is later vetoed by a condition still counts as present for evaluation purposes. An empty qualifier list matches by type. A qualifier list, including `@Named`, must be present on the bean. CDI Lite checks a bean condition again after registration when the first check did not match.
 
@@ -121,8 +122,8 @@ A read-only view of the deployment data available during evaluation. It exposes 
 
 | Annotation | The bean is enabled when |
 |---|---|
-| `@ConditionalOnBean(T.class)` | every named bean type has a bean in the deployment. |
-| `@ConditionalOnMissingBean(T.class)` | every named bean type has **no** bean in the deployment. |
+| `@ConditionalOnBean(T.class)` or `@ConditionalOnBean(name = "...")` | every listed bean type has a bean, and every listed bean name is present. |
+| `@ConditionalOnMissingBean(T.class)` or `@ConditionalOnMissingBean(name = "...")` | every listed bean type has **no** matching bean, and every listed bean name is absent. |
 | `@ConditionalOnClass(Foo.class)` or `@ConditionalOnClass(name = "...")` | every listed class is on the classpath. |
 | `@ConditionalOnMissingClass(name = "...")` | every named class is **absent** from the classpath. |
 | `@ConditionalOnProperty(name = {"..."}, havingValue = "...", matchIfMissing = false)` | every named entry is present, and has the expected value when `havingValue` is set. When `havingValue` is omitted, a present value of `false` does not match. A missing entry matches only when `matchIfMissing` is `true`. |

@@ -47,6 +47,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
             String id,
             Set<String> types,
             Set<String> qualifiers,
+            String beanName,
             String declaringClass,
             String memberName,
             boolean producer) {
@@ -416,6 +417,22 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                                 targetTypeName.equals(type) || isKnownAssignable(type, targetTypeName))
                                 && matchesQualifierNames(candidate.qualifiers(), qualifiers));
             }
+
+            @Override
+            public boolean hasBean(String beanName) {
+                beanLookup.set(true);
+                if (beanName == null || beanName.isEmpty()) {
+                    return false;
+                }
+                if (!registeredBeans.isEmpty()) {
+                    return registeredBeans.stream()
+                            .filter(bean -> !isSameTarget(bean, currentTarget))
+                            .anyMatch(bean -> beanName.equals(bean.name()));
+                }
+                return discoveredCandidates.stream()
+                        .filter(candidate -> !isSameCandidate(candidate, currentTarget))
+                        .anyMatch(candidate -> beanName.equals(candidate.beanName()));
+            }
         };
     }
 
@@ -540,6 +557,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                 classInfo.name(),
                 types,
                 qualifierNames(classInfo.annotations()),
+                beanName(classInfo.annotations(), decapitalize(classInfo.simpleName())),
                 classInfo.name(),
                 null,
                 false));
@@ -559,6 +577,7 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
                 declaringClass + "#" + memberName,
                 types,
                 qualifierNames(annotations),
+                beanName(annotations, memberName),
                 declaringClass,
                 memberName,
                 true));
@@ -599,5 +618,47 @@ public class LiteConditionalExtension implements BuildCompatibleExtension {
      */
     private boolean deferBeanFailure() {
         return registeredBeans.isEmpty() && Boolean.TRUE.equals(beanLookup.get());
+    }
+
+    /**
+     * The CDI bean name. A bean is named when it or one of its stereotypes declares {@code @Named}.
+     * An empty {@code @Named} value uses {@code defaultName}.
+     */
+    private String beanName(Collection<AnnotationInfo> annotations, String defaultName) {
+        AnnotationInfo named = null;
+        boolean namedByStereotype = false;
+        for (AnnotationInfo ann : annotations) {
+            if (ann.declaration() == null) {
+                continue;
+            }
+            if (jakarta.inject.Named.class.getName().equals(ann.declaration().name())) {
+                named = ann;
+            } else if (ann.declaration().hasAnnotation(jakarta.enterprise.inject.Stereotype.class)
+                    && ann.declaration().hasAnnotation(jakarta.inject.Named.class)) {
+                namedByStereotype = true;
+            }
+        }
+        if (named == null && !namedByStereotype) {
+            return null;
+        }
+        if (named != null && named.member("value") != null) {
+            String value = named.member("value").asString();
+            if (value != null && !value.isEmpty()) {
+                return value;
+            }
+        }
+        return defaultName;
+    }
+
+    private static String decapitalize(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        if (name.length() > 1 && Character.isUpperCase(name.charAt(0)) && Character.isUpperCase(name.charAt(1))) {
+            return name;
+        }
+        char[] chars = name.toCharArray();
+        chars[0] = Character.toLowerCase(chars[0]);
+        return new String(chars);
     }
 }

@@ -36,7 +36,8 @@ public class FullConditionalExtension implements Extension {
     private record BeanCandidate(
             Annotated source,
             Set<Type> types,
-            Set<Class<? extends Annotation>> qualifiers
+            Set<Class<? extends Annotation>> qualifiers,
+            String beanName
     ) {
     }
 
@@ -56,7 +57,8 @@ public class FullConditionalExtension implements Extension {
         discoveredCandidates.add(new BeanCandidate(
                 annotatedType,
                 beanTypes(annotatedType),
-                extractQualifiers(annotatedType.getAnnotations())
+                extractQualifiers(annotatedType.getAnnotations()),
+                beanName(annotatedType)
         ));
 
         // Record any @Produces methods declared on this class
@@ -65,7 +67,8 @@ public class FullConditionalExtension implements Extension {
                 discoveredCandidates.add(new BeanCandidate(
                         method,
                         beanTypes(method),
-                        extractQualifiers(method.getAnnotations())
+                        extractQualifiers(method.getAnnotations()),
+                        beanName(method)
                 ));
             }
         }
@@ -76,7 +79,8 @@ public class FullConditionalExtension implements Extension {
                 discoveredCandidates.add(new BeanCandidate(
                         field,
                         beanTypes(field),
-                        extractQualifiers(field.getAnnotations())
+                        extractQualifiers(field.getAnnotations()),
+                        beanName(field)
                 ));
             }
         }
@@ -255,7 +259,68 @@ public class FullConditionalExtension implements Extension {
                             return candidate.qualifiers().containsAll(required);
                         });
             }
+
+            @Override
+            public boolean hasBean(String beanName) {
+                if (beanName == null || beanName.isEmpty()) {
+                    return false;
+                }
+                return discoveredCandidates.stream()
+                        .filter(candidate -> !candidate.source().equals(currentTarget))
+                        .anyMatch(candidate -> beanName.equals(candidate.beanName()));
+            }
         };
+    }
+
+    /**
+     * The CDI bean name. A bean is named when it or one of its stereotypes declares {@code @Named}.
+     * An empty {@code @Named} value uses the default name.
+     */
+    private String beanName(Annotated annotated) {
+        jakarta.inject.Named named = annotated.getAnnotation(jakarta.inject.Named.class);
+        boolean namedByStereotype = false;
+        if (named == null) {
+            for (Annotation annotation : annotated.getAnnotations()) {
+                Class<? extends Annotation> type = annotation.annotationType();
+                if (type.isAnnotationPresent(jakarta.enterprise.inject.Stereotype.class)
+                        && type.isAnnotationPresent(jakarta.inject.Named.class)) {
+                    namedByStereotype = true;
+                    break;
+                }
+            }
+        }
+        if (named == null && !namedByStereotype) {
+            return null;
+        }
+        if (named != null && !named.value().isEmpty()) {
+            return named.value();
+        }
+        return defaultBeanName(annotated);
+    }
+
+    private String defaultBeanName(Annotated annotated) {
+        if (annotated instanceof AnnotatedMethod<?> method) {
+            return method.getJavaMember().getName();
+        }
+        if (annotated instanceof AnnotatedField<?> field) {
+            return field.getJavaMember().getName();
+        }
+        if (annotated instanceof AnnotatedType<?> type) {
+            return decapitalize(type.getJavaClass().getSimpleName());
+        }
+        return null;
+    }
+
+    private static String decapitalize(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        if (name.length() > 1 && Character.isUpperCase(name.charAt(0)) && Character.isUpperCase(name.charAt(1))) {
+            return name;
+        }
+        char[] chars = name.toCharArray();
+        chars[0] = Character.toLowerCase(chars[0]);
+        return new String(chars);
     }
 
     private Set<Type> beanTypes(Annotated annotated) {

@@ -156,6 +156,8 @@ public interface ConditionContext {
 
     @SuppressWarnings("unchecked")
     boolean hasBean(Class<?> beanClass, Class<? extends Annotation>... qualifiers);
+
+    boolean hasBean(String beanName);
 }
 ```
 
@@ -166,6 +168,7 @@ The context exposes only the deployment data needed at bootstrap/build time:
 | `getProperty(String)` | Returns a configuration property value (typically system properties, then environment variables; dotted keys may also resolve relaxed env names such as `app.country` → `APP_COUNTRY`). |
 | `hasClass(String...)` | Checks whether all named classes are available to the deployment. |
 | `hasBean(Class<?> beanClass, Class<? extends Annotation>... qualifiers)` | Checks whether a matching bean is part of the potential deployment model (independent of declaration order; a bean vetoed by a condition may still count as present for evaluation). |
+| `hasBean(String beanName)` | Checks whether a bean with that CDI name is part of the potential deployment model. |
 
 ---
 
@@ -180,8 +183,8 @@ They follow the Spring naming, and each of them has a counterpart that inverts i
 | `@ConditionalOnMissingProperty(name)` | every named configuration entry is **not** configured |
 | `@ConditionalOnClass(value, name)` | every class literal and every named class is on the classpath |
 | `@ConditionalOnMissingClass(name)` | every named class is **not** on the classpath |
-| `@ConditionalOnBean(value)` | every named type has a bean |
-| `@ConditionalOnMissingBean(value)` | every named type has **no** bean |
+| `@ConditionalOnBean(value, qualifier, name)` | every listed type has a bean with those qualifiers, and every listed bean name is present |
+| `@ConditionalOnMissingBean(value, qualifier, name)` | every listed type has **no** matching bean, and every listed bean name is absent |
 
 ```java
 @ApplicationScoped
@@ -224,7 +227,7 @@ public class DefaultChinaTaxCalculator implements TaxCalculator {
 }
 ```
 
-**`@ConditionalOnBean` and `@ConditionalOnMissingBean`** evaluate against the potential bean set of the deployment via `ConditionContext.hasBean(...)`. A bean vetoed by a condition may still count as present for evaluation. An empty qualifier list matches by type, so a bean that carries only a custom qualifier still counts. Named qualifier types are required only when the annotation lists them.
+**`@ConditionalOnBean` and `@ConditionalOnMissingBean`** evaluate against the potential bean set of the deployment via `ConditionContext.hasBean(...)`. A bean vetoed by a condition may still count as present for evaluation. An empty qualifier list matches by type, so a bean that carries only a custom qualifier still counts. `qualifier` lists the qualifier types a type match requires. `name` matches the CDI bean name from `@Named`. A type and a name do not have to belong to the same bean.
 
 ---
 

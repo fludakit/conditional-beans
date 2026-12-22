@@ -10,8 +10,13 @@ public final class OnMissingBeanCondition implements Condition<ConditionalOnMiss
 
     @Override
     public boolean matches(ConditionContext context, ConditionalOnMissingBean annotation) {
+        for (String name : annotation.name()) {
+            if (context.hasBean(name)) {
+                return false;
+            }
+        }
         for (Class<?> beanType : annotation.value()) {
-            if (context.hasBean(beanType, annotation.qualifiers())) {
+            if (context.hasBean(beanType, annotation.qualifier())) {
                 return false;
             }
         }

@@ -135,8 +135,35 @@ class BuiltInConditionsSmokeTest {
 
     /** A bean that requires the qualified marker. */
     @ApplicationScoped
-    @ConditionalOnBean(value = QualifiedMarker.class, qualifiers = Blue.class)
+    @ConditionalOnBean(value = QualifiedMarker.class, qualifier = Blue.class)
     public static class NeedsBlueMarker {
+    }
+
+    /** A bean named {@code litePayment}. */
+    @ApplicationScoped
+    @jakarta.inject.Named("litePayment")
+    public static class NamedPayment {
+    }
+
+    /** Enabled, the named bean is present. */
+    @ApplicationScoped
+    @ConditionalOnBean(name = "litePayment")
+    public static class NeedsNamedPayment {
+    }
+
+    @Test
+    void aBeanNameMatchesTheNamedBean() {
+        try (SeContainer container = new Weld()
+                .disableDiscovery()
+                .setBeanDiscoveryMode(BeanDiscoveryMode.ANNOTATED)
+                .setClassLoader(Thread.currentThread().getContextClassLoader())
+                .addBeanClass(NamedPayment.class)
+                .addBeanClass(NeedsNamedPayment.class)
+                .initialize()) {
+            var beans = container.getBeanContainer().getBeans(NeedsNamedPayment.class);
+            assertThat(beans).hasSize(1);
+            assertThat(beans.iterator().next().getScope()).isEqualTo(ApplicationScoped.class);
+        }
     }
 
     @Test

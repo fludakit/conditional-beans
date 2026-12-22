@@ -80,7 +80,7 @@ class ComposedBuiltInConditionTest {
 
     /** Enabled, a bean with {@code @Named} is found when that qualifier is required. */
     @ApplicationScoped
-    @io.github.fludakit.conditional.builtin.ConditionalOnBean(value = NamedFeature.class, qualifiers = Named.class)
+    @io.github.fludakit.conditional.builtin.ConditionalOnBean(value = NamedFeature.class, qualifier = Named.class)
     public static class NeedsNamedFeature {
     }
 
