@@ -17,9 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * A condition that asks for a bean finds it by its type.
  * <p>
- * The context of a condition reports the bean types of the deployment and nothing else, so the qualifiers of
- * a bean are not part of the question a condition can ask. The qualifiers of the deployment are still the
- * ones the container reports.
+ * An empty qualifier list matches by type. The container still reports the qualifiers the bean was declared
+ * with.
  * </p>
  */
 @ExtendWith(WeldJunit5Extension.class)

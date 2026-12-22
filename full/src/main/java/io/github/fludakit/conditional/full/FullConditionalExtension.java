@@ -21,7 +21,6 @@ import jakarta.enterprise.inject.spi.ProcessBeanAttributes;
 import jakarta.inject.Qualifier;
 
 import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,7 +36,8 @@ public class FullConditionalExtension implements Extension {
     private record BeanCandidate(
             Annotated source,
             Set<Type> types,
-            Set<Class<? extends Annotation>> qualifiers
+            Set<Class<? extends Annotation>> qualifiers,
+            String beanName
     ) {
     }
 
@@ -57,7 +57,8 @@ public class FullConditionalExtension implements Extension {
         discoveredCandidates.add(new BeanCandidate(
                 annotatedType,
                 beanTypes(annotatedType),
-                extractQualifiers(annotatedType.getAnnotations())
+                extractQualifiers(annotatedType.getAnnotations()),
+                beanName(annotatedType)
         ));
 
         // Record any @Produces methods declared on this class
@@ -66,7 +67,8 @@ public class FullConditionalExtension implements Extension {
                 discoveredCandidates.add(new BeanCandidate(
                         method,
                         beanTypes(method),
-                        extractQualifiers(method.getAnnotations())
+                        extractQualifiers(method.getAnnotations()),
+                        beanName(method)
                 ));
             }
         }
@@ -77,7 +79,8 @@ public class FullConditionalExtension implements Extension {
                 discoveredCandidates.add(new BeanCandidate(
                         field,
                         beanTypes(field),
-                        extractQualifiers(field.getAnnotations())
+                        extractQualifiers(field.getAnnotations()),
+                        beanName(field)
                 ));
             }
         }
@@ -104,98 +107,87 @@ public class FullConditionalExtension implements Extension {
 
     private List<ConditionalEntry> collectConditionalEntries(Set<Annotation> annotations) {
         List<ConditionalEntry> result = new ArrayList<>();
-
         for (Annotation ann : annotations) {
-            Class<? extends Annotation> type = ann.annotationType();
+            collectAnnotation(ann, new HashSet<>(), result);
+        }
+        return result;
+    }
 
-            // Direct @Conditional usage
-            if (type.equals(Conditional.class)) {
-                Conditional conditional = (Conditional) ann;
-                result.add(new ConditionalEntry(conditional, ann));
-                continue;
+    /**
+     * Collects conditions declared on {@code ann} and on the annotations it is composed from.
+     * The condition is handed the annotation that declares {@code @Conditional}, so a built-in
+     * keeps the attributes written on that built-in.
+     */
+    private void collectAnnotation(Annotation ann, Set<String> visiting, List<ConditionalEntry> result) {
+        Class<? extends Annotation> type = ann.annotationType();
+        if (type.equals(Conditional.class)) {
+            result.add(new ConditionalEntry((Conditional) ann, ann));
+            return;
+        }
+        if (type.equals(Conditionals.class)) {
+            for (Conditional conditional : ((Conditionals) ann).value()) {
+                result.add(new ConditionalEntry(conditional, conditional));
             }
-
-            // Direct @Conditionals container usage
-            if (type.equals(Conditionals.class)) {
-                Conditionals conditionals = (Conditionals) ann;
-                for (Conditional conditional : conditionals.value()) {
-                    result.add(new ConditionalEntry(conditional, ann));
-                }
-                continue;
-            }
-
-            // Meta-annotation / stereotype carrying @Conditional
-            if (type.isAnnotationPresent(Conditional.class)) {
-                result.add(new ConditionalEntry(type.getAnnotation(Conditional.class), ann));
-                continue;
-            }
-
-            // Meta-annotation / stereotype carrying @Conditionals
-            if (type.isAnnotationPresent(Conditionals.class)) {
-                for (Conditional conditional : type.getAnnotation(Conditionals.class).value()) {
-                    result.add(new ConditionalEntry(conditional, ann));
-                }
-                continue;
-            }
-
-            // Repeatable container annotations (e.g. some custom repeatables) whose elements hold @Conditional
-            try {
-                Method valueMethod = type.getDeclaredMethod("value");
-                valueMethod.setAccessible(true);
-                Class<?> returnType = valueMethod.getReturnType();
-                if (returnType.isArray() && Annotation.class.isAssignableFrom(returnType.getComponentType())) {
-                    Class<?> component = returnType.getComponentType();
-                    if (component.equals(Conditional.class)) {
-                        Conditional[] values = (Conditional[]) valueMethod.invoke(ann);
-                        for (Conditional conditional : values) {
-                            result.add(new ConditionalEntry(conditional, ann));
-                        }
-                        continue;
-                    }
-                    if (component.equals(Conditionals.class)) {
-                        Conditionals[] values = (Conditionals[]) valueMethod.invoke(ann);
-                        for (Conditionals container : values) {
-                            for (Conditional conditional : container.value()) {
-                                result.add(new ConditionalEntry(conditional, ann));
-                            }
-                        }
-                        continue;
-                    }
-                    if (component.isAnnotationPresent(Conditional.class)) {
-                        Annotation[] values = (Annotation[]) valueMethod.invoke(ann);
-                        for (Annotation nested : values) {
-                            result.add(new ConditionalEntry(nested.annotationType().getAnnotation(Conditional.class), nested));
-                        }
-                        continue;
-                    }
-                    if (component.isAnnotationPresent(Conditionals.class)) {
-                        Annotation[] values = (Annotation[]) valueMethod.invoke(ann);
-                        for (Annotation nested : values) {
-                            for (Conditional conditional : nested.annotationType().getAnnotation(Conditionals.class).value()) {
-                                result.add(new ConditionalEntry(conditional, nested));
-                            }
-                        }
-                        continue;
-                    }
-                }
-            } catch (NoSuchMethodException ignored) {
-            } catch (Exception e) {
-                throw new RuntimeException("Failed unwrapping repeatable annotation: " + type.getName(), e);
-            }
+            return;
+        }
+        if (type.getName().startsWith("java.lang.") || !visiting.add(type.getName())) {
+            return;
         }
 
-        return result;
+        Annotation[] repeated = repeatableElements(ann);
+        if (repeated != null) {
+            for (Annotation element : repeated) {
+                collectAnnotation(element, visiting, result);
+            }
+            visiting.remove(type.getName());
+            return;
+        }
+
+        boolean declaredHere = false;
+        Conditional conditional = type.getAnnotation(Conditional.class);
+        if (conditional != null) {
+            result.add(new ConditionalEntry(conditional, ann));
+            declaredHere = true;
+        }
+        Conditionals conditionals = type.getAnnotation(Conditionals.class);
+        if (conditionals != null) {
+            for (Conditional nested : conditionals.value()) {
+                result.add(new ConditionalEntry(nested, ann));
+            }
+            declaredHere = true;
+        }
+        if (!declaredHere) {
+            for (Annotation meta : type.getAnnotations()) {
+                collectAnnotation(meta, visiting, result);
+            }
+        }
+        visiting.remove(type.getName());
+    }
+
+    private Annotation[] repeatableElements(Annotation ann) {
+        Class<? extends Annotation> type = ann.annotationType();
+        if (type.getAnnotation(java.lang.annotation.Repeatable.class) == null) {
+            return null;
+        }
+        try {
+            Object value = type.getMethod("value").invoke(ann);
+            if (value instanceof Annotation[] elements) {
+                return elements;
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed unwrapping repeatable annotation: " + type.getName(), e);
+        }
+        return null;
     }
 
     private Set<Class<? extends Annotation>> extractQualifiers(Set<Annotation> annotations) {
         Set<Class<? extends Annotation>> qualifiers = annotations.stream()
                 .map(Annotation::annotationType)
                 .filter(type -> type.isAnnotationPresent(Qualifier.class))
-                .filter(type -> !type.equals(jakarta.inject.Named.class))
                 .collect(Collectors.toSet());
 
         boolean hasCustomQualifier = qualifiers.stream()
-                .anyMatch(q -> !q.equals(Any.class));
+                .anyMatch(q -> !q.equals(Any.class) && !q.equals(jakarta.inject.Named.class));
 
         if (!hasCustomQualifier) {
             qualifiers.add(Default.class);
@@ -216,7 +208,8 @@ public class FullConditionalExtension implements Extension {
                 if (e instanceof RuntimeException re) {
                     throw re;
                 }
-                throw new RuntimeException("Runtime condition evaluation failed for " + condClass.getName(), e);
+                throw new jakarta.enterprise.inject.spi.DefinitionException(
+                        "Condition evaluation failed for " + condClass.getName(), e);
             }
         }
         return true;
@@ -262,10 +255,72 @@ public class FullConditionalExtension implements Extension {
                                 return true;
                             }
                             Set<Class<? extends Annotation>> required = new HashSet<>(Arrays.asList(qualifiers));
+                            required.remove(Any.class);
                             return candidate.qualifiers().containsAll(required);
                         });
             }
+
+            @Override
+            public boolean hasBean(String beanName) {
+                if (beanName == null || beanName.isEmpty()) {
+                    return false;
+                }
+                return discoveredCandidates.stream()
+                        .filter(candidate -> !candidate.source().equals(currentTarget))
+                        .anyMatch(candidate -> beanName.equals(candidate.beanName()));
+            }
         };
+    }
+
+    /**
+     * The CDI bean name. A bean is named when it or one of its stereotypes declares {@code @Named}.
+     * An empty {@code @Named} value uses the default name.
+     */
+    private String beanName(Annotated annotated) {
+        jakarta.inject.Named named = annotated.getAnnotation(jakarta.inject.Named.class);
+        boolean namedByStereotype = false;
+        if (named == null) {
+            for (Annotation annotation : annotated.getAnnotations()) {
+                Class<? extends Annotation> type = annotation.annotationType();
+                if (type.isAnnotationPresent(jakarta.enterprise.inject.Stereotype.class)
+                        && type.isAnnotationPresent(jakarta.inject.Named.class)) {
+                    namedByStereotype = true;
+                    break;
+                }
+            }
+        }
+        if (named == null && !namedByStereotype) {
+            return null;
+        }
+        if (named != null && !named.value().isEmpty()) {
+            return named.value();
+        }
+        return defaultBeanName(annotated);
+    }
+
+    private String defaultBeanName(Annotated annotated) {
+        if (annotated instanceof AnnotatedMethod<?> method) {
+            return method.getJavaMember().getName();
+        }
+        if (annotated instanceof AnnotatedField<?> field) {
+            return field.getJavaMember().getName();
+        }
+        if (annotated instanceof AnnotatedType<?> type) {
+            return decapitalize(type.getJavaClass().getSimpleName());
+        }
+        return null;
+    }
+
+    private static String decapitalize(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        if (name.length() > 1 && Character.isUpperCase(name.charAt(0)) && Character.isUpperCase(name.charAt(1))) {
+            return name;
+        }
+        char[] chars = name.toCharArray();
+        chars[0] = Character.toLowerCase(chars[0]);
+        return new String(chars);
     }
 
     private Set<Type> beanTypes(Annotated annotated) {
