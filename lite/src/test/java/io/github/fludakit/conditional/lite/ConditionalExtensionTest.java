@@ -1,5 +1,6 @@
 package io.github.fludakit.conditional.lite;
 
+import io.github.fludakit.conditional.lite.fallback.FallbackFixtures;
 import io.github.fludakit.conditional.lite.fixtures.LiteFixtures;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.se.SeContainer;
@@ -18,6 +19,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </p>
  */
 class ConditionalExtensionTest {
+
+    @Test
+    void singleProducerParameterPrefersRegularAndIterationStillIncludesFallbacks() {
+        try (var container = new Weld().disableDiscovery()
+                .setBeanDiscoveryMode(BeanDiscoveryMode.ANNOTATED)
+                .addBeanClasses(FallbackFixtures.DefaultService.class, FallbackFixtures.Defaults.class,
+                        FallbackFixtures.DisabledDefault.class)
+                .initialize()) {
+            assertThat(container.select(FallbackFixtures.Service.class).get().name()).isEqualTo("default");
+            assertThat(container.select(FallbackFixtures.Label.class).get().value()).isEqualTo("default");
+            assertThat(container.select(FallbackFixtures.Token.class).get().value()).isEqualTo("default");
+            assertThat(container.select(FallbackFixtures.Message.class).get().value()).isEqualTo("regular");
+            assertThat(container.select(String.class).stream()).containsExactlyInAnyOrder("regular", "fallback");
+        }
+    }
 
     @Test
     void aProducerWhoseConditionDoesNotMatchIsNotAProducer() {

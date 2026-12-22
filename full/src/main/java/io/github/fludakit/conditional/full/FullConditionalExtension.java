@@ -4,29 +4,43 @@ import io.github.fludakit.conditional.Condition;
 import io.github.fludakit.conditional.ConditionContext;
 import io.github.fludakit.conditional.Conditional;
 import io.github.fludakit.conditional.Conditionals;
+import io.github.fludakit.conditional.Fallback;
+import io.github.fludakit.conditional.internal.Regular;
 
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.Typed;
 import jakarta.enterprise.inject.Vetoed;
+import jakarta.enterprise.inject.spi.AfterBeanDiscovery;
+import jakarta.enterprise.inject.spi.AfterTypeDiscovery;
 import jakarta.enterprise.inject.spi.Annotated;
 import jakarta.enterprise.inject.spi.AnnotatedField;
+import jakarta.enterprise.inject.spi.AnnotatedMember;
 import jakarta.enterprise.inject.spi.AnnotatedMethod;
 import jakarta.enterprise.inject.spi.AnnotatedType;
+import jakarta.enterprise.inject.spi.BeanAttributes;
+import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.enterprise.inject.spi.Extension;
+import jakarta.enterprise.inject.spi.InjectionPoint;
 import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
 import jakarta.enterprise.inject.spi.ProcessBeanAttributes;
+import jakarta.enterprise.inject.spi.ProcessInjectionPoint;
 import jakarta.inject.Qualifier;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -42,6 +56,39 @@ public class FullConditionalExtension implements Extension {
     }
 
     private final Set<BeanCandidate> discoveredCandidates = ConcurrentHashMap.newKeySet();
+    private final Map<Annotated, Boolean> conditionResults = new ConcurrentHashMap<>();
+    private final Map<Annotated, BeanAttributes<?>> attributes = new ConcurrentHashMap<>();
+    private final Map<Type, Set<Annotated>> candidatesByFallbackType = new HashMap<>();
+    private Set<Class<?>> selectedAlternatives = Set.of();
+
+    public void indexFallbacks(@Observes AfterTypeDiscovery event) {
+        selectedAlternatives = Set.copyOf(event.getAlternatives());
+        for (BeanCandidate candidate : discoveredCandidates) {
+            if (candidate.source().isAnnotationPresent(Fallback.class)) {
+                candidate.types().stream().map(FullConditionalExtension::rawType)
+                        .filter(type -> type != Object.class)
+                        .forEach(type -> candidatesByFallbackType.computeIfAbsent(type, ignored -> new HashSet<>()));
+            }
+        }
+        if (!candidatesByFallbackType.isEmpty()) {
+            for (BeanCandidate candidate : discoveredCandidates) {
+                for (Type type : candidate.types()) {
+                    var matches = candidatesByFallbackType.get(rawType(type));
+                    if (matches != null) {
+                        matches.add(candidate.source());
+                    }
+                }
+            }
+        }
+    }
+
+    public void clearBootstrapState(@Observes AfterBeanDiscovery event) {
+        conditionResults.clear();
+        attributes.clear();
+        candidatesByFallbackType.clear();
+        discoveredCandidates.clear();
+        selectedAlternatives = Set.of();
+    }
 
     /**
      * Records non-vetoed bean classes and {@code @Produces} methods and fields during
@@ -89,14 +136,86 @@ public class FullConditionalExtension implements Extension {
      */
     public <T> void evaluateConditions(@Observes ProcessBeanAttributes<T> pba) {
         Annotated annotated = pba.getAnnotated();
+        if (!conditionsMatch(annotated)) {
+            pba.veto();
+        } else if (!candidatesByFallbackType.isEmpty() && !annotated.isAnnotationPresent(Fallback.class)
+                && pba.getBeanAttributes().getTypes().stream().map(FullConditionalExtension::rawType)
+                        .anyMatch(candidatesByFallbackType::containsKey)) {
+            var qualifiers = withRegular(pba.getBeanAttributes().getQualifiers());
+            pba.configureBeanAttributes().qualifiers(qualifiers);
+        }
+    }
+
+    // Adding a single qualifier can drop implicit @Default; retain the complete original set.
+    private Set<Annotation> withRegular(Set<Annotation> original) {
+        Set<Annotation> qualifiers = new HashSet<>(original);
+        qualifiers.add(Regular.Literal.INSTANCE);
+        return qualifiers;
+    }
+
+    private static Type rawType(Type type) {
+        return type instanceof ParameterizedType parameterized ? parameterized.getRawType() : type;
+    }
+
+    // An injection point may be processed before its candidates' own events.
+    // Evaluate their conditions once against the unchanged potential set.
+    private boolean conditionsMatch(Annotated annotated) {
+        return conditionResults.computeIfAbsent(annotated, this::testConditions);
+    }
+
+    private boolean testConditions(Annotated annotated) {
         ConditionContext runtimeContext = createRuntimeContext(annotated);
 
         for (ConditionalEntry entry : collectConditionalEntries(annotated.getAnnotations())) {
             if (!evaluateConditional(entry.conditional(), entry.targetAnnotation(), runtimeContext)) {
-                pba.veto();
-                return;
+                return false;
             }
         }
+        return true;
+    }
+
+    /** Narrow only a single injection point. {@code Instance<T>} still sees every matching bean. */
+    public void preferRegularBean(@Observes ProcessInjectionPoint<?, ?> event, BeanManager manager) {
+        InjectionPoint point = event.getInjectionPoint();
+        var candidates = candidatesByFallbackType.get(rawType(point.getType()));
+        if (point.isDelegate() || candidates == null || candidates.size() < 2) {
+            return;
+        }
+        int regular = 0;
+        boolean fallback = false;
+        for (Annotated source : candidates) {
+            BeanAttributes<?> bean = attributes.computeIfAbsent(source, key -> key instanceof AnnotatedMember<?> member
+                    ? manager.createBeanAttributes(member) : manager.createBeanAttributes((AnnotatedType<?>) key));
+            if (!manager.isMatchingBean(bean.getTypes(), bean.getQualifiers(), point.getType(), point.getQualifiers())
+                    || !enabled(source)) {
+                continue;
+            }
+            if (bean.isAlternative()) {
+                return; // CDI resolves selected alternatives first.
+            }
+            if (source.isAnnotationPresent(Fallback.class)) {
+                fallback = true;
+            } else if (++regular > 1) {
+                return; // Never pick a winner among multiple regular beans.
+            }
+        }
+        if (fallback && regular == 1) {
+            event.configureInjectionPoint().qualifiers(withRegular(point.getQualifiers()));
+        }
+    }
+
+    private boolean enabled(Annotated source) {
+        AnnotatedType<?> owner = source instanceof AnnotatedMember<?> member
+                ? member.getDeclaringType() : (AnnotatedType<?>) source;
+        Class<?> beanClass = owner.getJavaClass();
+        if (Modifier.isAbstract(beanClass.getModifiers())) {
+            return false;
+        }
+        if ((owner.isAnnotationPresent(Alternative.class) || source.isAnnotationPresent(Alternative.class))
+                && !selectedAlternatives.contains(beanClass)) {
+            return false;
+        }
+        return conditionsMatch(owner) && (source == owner || conditionsMatch(source));
     }
 
     private record ConditionalEntry(Conditional conditional, Annotation targetAnnotation) {
